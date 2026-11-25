@@ -124,7 +124,10 @@ export function RodaDaBarra({
   useEffect(() => {
     function handleApertarFora(evento: PointerEvent) {
       const alvo = evento.target as Node
-      if (caixaRef.current?.contains(alvo) || ancoraRef.current?.contains(alvo)) return
+      const isNoMenuMobile =
+        alvo instanceof Element && alvo.closest('[data-menu-mobile-da-barra]') !== null
+      if (caixaRef.current?.contains(alvo) || ancoraRef.current?.contains(alvo) || isNoMenuMobile)
+        return
       onFechar(false)
     }
     document.addEventListener('pointerdown', handleApertarFora)
@@ -200,7 +203,7 @@ export function RodaDaBarra({
       onKeyDown={handleTeclaNaCaixa}
       onBlur={handlePerderFoco}
       style={{ top: posicao.top, left: posicao.left, paddingLeft: posicao.ponte }}
-      className="fixed z-50"
+      className="fixed z-50 max-sm:hidden"
     >
       <div className="relative origin-left animate-[roda-entrar_160ms_cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none">
         <div

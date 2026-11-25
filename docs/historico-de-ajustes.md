@@ -77,3 +77,4 @@ Fases 1 a 8 concluídas: app completo para o uso planejado. Mudanças agora são
 - 17/11/2026: grade dos cartões com largura mínima de 15rem; E2E novo (x do título igual com/sem bandeira) e `arrasto-itens-grupo` passou a expandir o grupo antes de arrastar.
 - 17/11/2026: submenu "Categoria ›" (menu ⋯ de tarefa e grupo): lista fecha com atraso de 300 ms e cancela se o mouse volta; painel "Nova categoria" fica fixo (só Esc, "← Categorias", "Criar e aplicar" ou clique fora fecham) — `useSubmenuTolerante` + `SubmenuCategoria`.
 - 17/11/2026: E2E `submenu-categoria.spec.ts` e teste unitário do hook com timers simulados.
+- 25/11/2026: grupos da navegação lateral abrem destinos em lista para baixo em telas estreitas; a roda permanece em telas maiores.
