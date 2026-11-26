@@ -41,3 +41,6 @@ playwright-report
 *.tar.gz
 *.zip
 memoria-backup-*.json
+
+# Capturas do Playwright MCP (geradas por agentes, não fazem parte do projeto)
+.playwright-mcp/

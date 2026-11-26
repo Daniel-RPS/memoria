@@ -2,7 +2,15 @@
   "mcpServers": {
     "playwright": {
       "command": "cmd",
-      "args": ["/c", "npx", "-y", "@playwright/mcp@latest", "--isolated"]
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "@playwright/mcp@latest",
+        "--isolated",
+        "--output-dir",
+        "C:/Repositorios/_capturas-playwright"
+      ]
     }
   }
 }
