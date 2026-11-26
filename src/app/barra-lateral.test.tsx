@@ -18,7 +18,7 @@ describe('barra lateral', () => {
     const usuario = userEvent.setup()
     const router = renderizarApp('/inicio')
 
-    const inputBusca = screen.getByRole('searchbox', { name: 'Buscar telas' })
+    const inputBusca = screen.getByRole('textbox', { name: 'Buscar telas' })
     expect(inputBusca).toBeInTheDocument()
 
     // Itens padrão visíveis na navegação normal da barra
@@ -60,13 +60,13 @@ describe('barra lateral', () => {
     await usuario.click(botaoRecolher)
 
     // Na barra recolhida, o input não deve existir, apenas o botão Buscar (lupa)
-    expect(screen.queryByRole('searchbox', { name: 'Buscar telas' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Buscar telas' })).not.toBeInTheDocument()
     const botaoLupa = screen.getByRole('button', { name: 'Buscar' })
     expect(botaoLupa).toBeInTheDocument()
 
     // Ao clicar, expande a barra e foca o input
     await usuario.click(botaoLupa)
-    const inputBusca = screen.getByRole('searchbox', { name: 'Buscar telas' })
+    const inputBusca = screen.getByRole('textbox', { name: 'Buscar telas' })
     expect(inputBusca).toBeInTheDocument()
     expect(inputBusca).toHaveFocus()
   })
