@@ -14,6 +14,7 @@ import { classesDoItemDaBarra } from '@/app/estilo-item-da-barra'
 import { RodaDaBarra, type SetorDaRoda } from '@/app/roda-da-barra/roda-da-barra'
 import type { ControleDaRoda, IdDaRoda } from '@/app/roda-da-barra/use-roda-da-barra'
 import { SeletorTemaDaRoda } from '@/app/roda-da-barra/seletor-tema-da-roda'
+import { useTelaEstreita } from '@/hooks/use-tela-estreita'
 
 interface ItemComRodaProps {
   id: IdDaRoda
@@ -45,10 +46,12 @@ export function ItemComRoda({
   const [isSeletorDeTemaAberto, setIsSeletorDeTemaAberto] = useState(false)
   const [posicaoMobile, setPosicaoMobile] = useState<{ top: number; left: number } | null>(null)
   const isAberta = controle.aberta?.id === id
+  // Só um dos dois menus existe no DOM: o de celular em tela estreita, a roda no computador.
+  const isTelaEstreita = useTelaEstreita()
   const isAtiva = setores.some((setor) => setor.isAtiva)
 
   useLayoutEffect(() => {
-    if (!isAberta) {
+    if (!isAberta || !isTelaEstreita) {
       setPosicaoMobile(null)
       return
     }
@@ -71,7 +74,7 @@ export function ItemComRoda({
       window.removeEventListener('resize', handleReposicionar)
       window.removeEventListener('scroll', handleReposicionar, true)
     }
-  }, [isAberta])
+  }, [isAberta, isTelaEstreita])
 
   function handleEntrar(evento: PointerEvent<HTMLDivElement>) {
     if (evento.pointerType === 'mouse') controle.handleEntrarComMouse(id)
@@ -166,6 +169,7 @@ export function ItemComRoda({
         />
       </button>
       {isAberta &&
+        isTelaEstreita &&
         posicaoMobile &&
         createPortal(
           <div
@@ -236,7 +240,7 @@ export function ItemComRoda({
           </div>,
           document.body,
         )}
-      {isAberta && controle.aberta && (
+      {isAberta && !isTelaEstreita && controle.aberta && (
         <RodaDaBarra
           nome={nome}
           setores={setores}
