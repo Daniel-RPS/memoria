@@ -85,6 +85,22 @@ describe('Grupos na visão do dia', () => {
     expect(await db.categories.count()).toBe(0)
   })
 
+  it('abre as opções de aviso pelo menu do item de grupo', async () => {
+    const usuario = userEvent.setup()
+    const card = await criarGrupo({ titulo: 'Casa', data: HOJE })
+    await criarItem(card.id, 'Regar plantas')
+    renderizarApp(`/dia/${HOJE}`)
+    await usuario.click(await screen.findByRole('button', { name: 'Abrir Casa' }))
+
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Mais ações para Regar plantas' }),
+    )
+    await usuario.click(await screen.findByRole('menuitem', { name: 'Notificar' }))
+
+    expect(await screen.findByRole('textbox', { name: 'Horário de Regar plantas' })).toBeVisible()
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
   it('exemplo: mover o card copia o pendente e o original fica com ele transferido', async () => {
     const usuario = userEvent.setup()
     await criarCasaDoExemplo()

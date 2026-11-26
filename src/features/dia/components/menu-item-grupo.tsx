@@ -93,9 +93,13 @@ export function MenuItemGrupo({
   const [isEscolhendoDia, setIsEscolhendoDia] = useState(false)
   /** Notas que ficariam avulsas: só com elas o excluir pede confirmação. */
   const [notasAoExcluir, setNotasAoExcluir] = useState(0)
-  const isAbrindoCampoRef = useRef(false)
+  const acaoAposFecharRef = useRef<(() => void) | null>(null)
   const isPendente = item.status === 'pendente'
   const isTransferido = item.status === 'transferido'
+
+  function abrirCampo(acao: () => void) {
+    acaoAposFecharRef.current = acao
+  }
 
   async function handleExcluir() {
     const quantas = await contarNotasQueFicamAvulsas({ tipo: 'item', id: item.id })
@@ -125,9 +129,11 @@ export function MenuItemGrupo({
           // Botão pequeno: o menu tem largura própria, não a do botão.
           className="w-auto min-w-52"
           onCloseAutoFocus={(evento) => {
-            if (!isAbrindoCampoRef.current) return
+            const acao = acaoAposFecharRef.current
+            if (!acao) return
             evento.preventDefault()
-            isAbrindoCampoRef.current = false
+            acaoAposFecharRef.current = null
+            requestAnimationFrame(acao)
           }}
         >
           {isPendente && (
@@ -166,20 +172,14 @@ export function MenuItemGrupo({
             <>
               {onDefinirHorario && (
                 <DropdownMenuItem
-                  onSelect={() => {
-                    isAbrindoCampoRef.current = true
-                    onDefinirHorario()
-                  }}
+                  onSelect={() => abrirCampo(onDefinirHorario)}
                 >
                   <Clock /> {item.horario ? 'Alterar horário…' : 'Definir horário…'}
                 </DropdownMenuItem>
               )}
               {onNotificar && (
                 <DropdownMenuItem
-                  onSelect={() => {
-                    isAbrindoCampoRef.current = true
-                    onNotificar()
-                  }}
+                  onSelect={() => abrirCampo(onNotificar)}
                 >
                   <Bell /> {totalAvisos > 0 ? `Notificar · ${totalAvisos}` : 'Notificar'}
                 </DropdownMenuItem>
@@ -192,19 +192,13 @@ export function MenuItemGrupo({
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem
-                onSelect={() => {
-                  isAbrindoCampoRef.current = true
-                  onRenomear()
-                }}
+                onSelect={() => abrirCampo(onRenomear)}
               >
                 <Pencil /> Renomear
               </DropdownMenuItem>
               {onAdicionarSubetapa && (
                 <DropdownMenuItem
-                  onSelect={() => {
-                    isAbrindoCampoRef.current = true
-                    onAdicionarSubetapa()
-                  }}
+                  onSelect={() => abrirCampo(onAdicionarSubetapa)}
                 >
                   <ListPlus /> Adicionar subetapa
                 </DropdownMenuItem>

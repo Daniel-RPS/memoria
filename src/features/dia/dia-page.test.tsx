@@ -102,6 +102,20 @@ describe('Visão do dia', () => {
     expect(progresso).toHaveAttribute('aria-expanded', 'true')
   })
 
+  it('abre as opções de aviso pelo menu da tarefa', async () => {
+    const usuario = userEvent.setup()
+    await criarTarefa({ titulo: 'Comprar café', data: hoje() })
+    renderizarDia(hoje())
+
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Mais ações para Comprar café' }),
+    )
+    await usuario.click(await screen.findByRole('menuitem', { name: 'Notificar' }))
+
+    expect(await screen.findByRole('textbox', { name: 'Horário de Comprar café' })).toBeVisible()
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
   it('marcar subetapas atualiza o progresso; a última conclui a tarefa com aviso e Desfazer', async () => {
     const usuario = userEvent.setup()
     const tarefa = await criarTarefa({ titulo: 'Viajar', data: hoje() })

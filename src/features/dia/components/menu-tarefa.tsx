@@ -92,12 +92,9 @@ export function MenuTarefa({
   const isPendente = tarefa.status === 'pendente'
   const isFutura = tarefa.data > hoje
   const avisoNotas = useAvisoNotasAvulsas({ tipo: 'tarefa', id: tarefa.id }, isConfirmandoExclusao)
-  // Ações que abrem um campo: o foco deve ficar nele, não voltar para o botão do menu.
-  const isAbrindoCampoRef = useRef(false)
-
+  const acaoAposFecharRef = useRef<(() => void) | null>(null)
   function abrirCampo(acao: () => void) {
-    isAbrindoCampoRef.current = true
-    acao()
+    acaoAposFecharRef.current = acao
   }
 
   return (
@@ -120,9 +117,11 @@ export function MenuTarefa({
           // Botão pequeno: o menu tem largura própria, não a do botão.
           className="w-auto min-w-52"
           onCloseAutoFocus={(evento) => {
-            if (!isAbrindoCampoRef.current) return
+            const acao = acaoAposFecharRef.current
+            if (!acao) return
             evento.preventDefault()
-            isAbrindoCampoRef.current = false
+            acaoAposFecharRef.current = null
+            requestAnimationFrame(acao)
           }}
         >
           {isPendente && (
