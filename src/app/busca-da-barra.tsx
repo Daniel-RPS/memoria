@@ -143,7 +143,7 @@ export function BuscaDaBarra({
         />
         <input
           ref={inputRef}
-          type="search"
+          type="text"
           aria-label="Buscar telas"
           placeholder="Buscar"
           value={consulta}
