@@ -17,7 +17,7 @@ import { preencherOrdemDosProcedimentos } from '@/domain/procedimentos'
 /** Identifica o arquivo como backup do MemorIA. */
 export const MARCA_DO_APP = 'MemorIA'
 /** Versão do formato do arquivo; mude só se a estrutura do JSON mudar. */
-export const FORMATO_ATUAL = 18
+export const FORMATO_ATUAL = 19
 
 const dataLocal = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data fora do formato AAAA-MM-DD.')
 const texto = z.string()
@@ -230,6 +230,25 @@ const adiamento = z.object({
   em: texto,
 })
 
+// Formato 19: cofre de senhas (apenas dados cifrados; a senha mestra nunca é exportada).
+const dadoCifrado = z.object({
+  iv: texto.min(1),
+  dados: texto.min(1),
+})
+
+const vaultMeta = z.object({
+  ...base,
+  salt: texto.min(1),
+  iteracoes: z.number().int().positive(),
+  verificador: dadoCifrado,
+})
+
+const vaultEntry = z.object({
+  ...base,
+  origemCifrada: dadoCifrado,
+  senhaCifrada: dadoCifrado,
+})
+
 /** Backup anterior ao formato 10 não guardava quando arquivou: vale a última alteração. */
 function comArquivadoEm<T extends { atualizadoEm: string; arquivadoEm?: string | undefined }>(
   registro: T,
@@ -271,6 +290,9 @@ export const esquemaBackup = z.object({
         .transform((lista) =>
           lista.flatMap(({ tarefaId, ...resto }) => (tarefaId ? [{ ...resto, tarefaId }] : [])),
         ),
+      // Formato 19: cofre de senhas (registros cifrados).
+      vaultMeta: z.array(vaultMeta).default([]),
+      vaultEntries: z.array(vaultEntry).default([]),
     })
     .transform(({ groupInstances, subcategories, ...lidas }) => {
       const maeDe = maesDasSubcategorias(subcategories ?? [])
@@ -329,6 +351,8 @@ export const NOMES_DAS_TABELAS: Record<NomeTabela, [string, string]> = {
   sessions: ['sessão de tempo', 'sessões de tempo'],
   lembretes: ['lembrete', 'lembretes'],
   adiamentos: ['adiamento', 'adiamentos'],
+  vaultMeta: ['configuração do cofre', 'configurações do cofre'],
+  vaultEntries: ['senha no cofre', 'senhas no cofre'],
 }
 
 export type Quantidades = Record<NomeTabela, number>

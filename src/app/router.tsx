@@ -4,6 +4,7 @@ import { AnoPage } from '@/features/ano/ano-page'
 import { ArquivadosPage } from '@/features/arquivados/arquivados-page'
 import { BackupPage } from '@/features/backup/backup-page'
 import { CategoriasPage } from '@/features/categorias/categorias-page'
+import { CofrePage } from '@/features/cofre/cofre-page'
 import { NumerosPage } from '@/features/dados/numeros-page'
 import { TempoPage } from '@/features/dados/tempo-page'
 import { VisaoGeralPage } from '@/features/dados/visao-geral-page'
@@ -44,6 +45,7 @@ export const rotas: RouteObject[] = [
       { path: '/dados/numeros', element: <NumerosPage /> },
       { path: '/dados/tempo', element: <TempoPage /> },
       { path: '/backup', element: <BackupPage /> },
+      { path: '/cofre', element: <CofrePage /> },
       { path: '*', element: <Navigate to="/inicio" replace /> },
     ],
   },

@@ -73,7 +73,7 @@ App pessoal de organização em formato de calendário: tarefas, grupos (cards c
 - Dias pendentes = hoje − `dataOriginal`; mover/adiar NÃO zera
 - A semana começa na segunda (o mapa de conclusões começa no domingo)
 - Procedimento = título, categoria e etapas numeradas; SÓ isso (execução, versões e anexos foram removidos em 01/11/2026: não reintroduza sem o usuário pedir)
-- NUNCA crie campo de senha no app
+- NUNCA crie campo de senha no app (exceto no Cofre `/cofre`, com PBKDF2 + AES-GCM e chave só em memória)
 - Interface toda em português do Brasil
 
 ## Detalhe por área (leia só o que for mexer)

@@ -12,6 +12,8 @@ import type {
   Subtask,
   Task,
   TimeSession,
+  VaultEntry,
+  VaultMeta,
 } from '@/db/types'
 import {
   maesDasSubcategorias,
@@ -44,6 +46,8 @@ export class MemoriaDatabase extends Dexie {
   sessions!: EntityTable<TimeSession, 'id'>
   lembretes!: EntityTable<Lembrete, 'id'>
   adiamentos!: EntityTable<Adiamento, 'id'>
+  vaultMeta!: EntityTable<VaultMeta, 'id'>
+  vaultEntries!: EntityTable<VaultEntry, 'id'>
 
   constructor(nome = 'memoria') {
     super(nome)
@@ -353,6 +357,12 @@ export class MemoriaDatabase extends Dexie {
     // vale daqui para frente, nada a recuperar.
     this.version(17).stores({
       adiamentos: 'id, em',
+    })
+    // v18: Cofre de senhas (`vaultMeta` para validação da senha mestra sem salvá-la,
+    // `vaultEntries` para registros cifrados). Só tabelas novas; nada a converter.
+    this.version(18).stores({
+      vaultMeta: 'id',
+      vaultEntries: 'id, criadoEm',
     })
   }
 }

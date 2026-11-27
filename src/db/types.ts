@@ -292,3 +292,22 @@ export interface Adiamento {
   /** Momento ISO (UTC) da mudança. */
   em: string
 }
+
+/** Bloco cifrado com AES-GCM (IV de 12 bytes e payload em base64). */
+export interface DadoCifrado {
+  iv: string
+  dados: string
+}
+
+/** Metadados do Cofre para derivar e validar a chave da senha mestra sem salvá-la. */
+export interface VaultMeta extends EntidadeBase {
+  salt: string
+  iteracoes: number
+  verificador: DadoCifrado
+}
+
+/** Senha armazenada no Cofre; origem e senha ficam cifradas no IndexedDB. */
+export interface VaultEntry extends EntidadeBase {
+  origemCifrada: DadoCifrado
+  senhaCifrada: DadoCifrado
+}

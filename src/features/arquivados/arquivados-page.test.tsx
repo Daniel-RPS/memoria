@@ -48,7 +48,7 @@ describe('tela Arquivados', () => {
     const nomes = within(menu)
       .getAllByRole('menuitem')
       .map((item) => item.getAttribute('aria-label'))
-    expect(nomes).toEqual(['Arquivados', 'Backup', 'Tema', 'Em breve'])
+    expect(nomes).toEqual(['Arquivados', 'Backup', 'Tema', 'Cofre'])
     const arquivados = within(menu).getByRole('menuitem', { name: 'Arquivados' })
     expect(arquivados).toHaveAttribute('aria-current', 'page')
     expect(arquivados).not.toHaveAttribute('aria-description')

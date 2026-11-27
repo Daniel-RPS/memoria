@@ -79,3 +79,4 @@ Fases 1 a 8 concluídas: app completo para o uso planejado. Mudanças agora são
 - 17/11/2026: E2E `submenu-categoria.spec.ts` e teste unitário do hook com timers simulados.
 - 25/11/2026: grupos da navegação lateral abrem destinos em lista para baixo em telas estreitas; a roda permanece em telas maiores.
 - Ajuste 26/11/2026: ação “Notificar” nos menus do Dia passa a abrir as opções de aviso depois do fechamento do menu, para tarefas soltas e itens de grupo
+- Ajuste 27/11/2026: **Cofre de senhas** (`/cofre`, substituindo "Em breve" em Ajustes): criptografia AES-GCM + PBKDF2 com senha mestra em memória, cards expansíveis, ocultação/revelação e cópia, banco v18 e backup formato 19 — **Faça backup antes de publicar esta versão**

@@ -30,6 +30,8 @@ export async function exportarDados(): Promise<Backup> {
     sessions: await db.sessions.toArray(),
     lembretes: await db.lembretes.toArray(),
     adiamentos: await db.adiamentos.toArray(),
+    vaultMeta: await db.vaultMeta.toArray(),
+    vaultEntries: await db.vaultEntries.toArray(),
   }))
   // Fora da transação: ler blobs não é operação do Dexie e encerraria a transação.
   const attachments = await Promise.all(tabelas.attachments.map(anexoParaArquivo))
@@ -63,6 +65,8 @@ export async function importarDados(backup: Backup) {
     await db.sessions.bulkAdd(tabelas.sessions)
     await db.lembretes.bulkAdd(tabelas.lembretes)
     await db.adiamentos.bulkAdd(tabelas.adiamentos)
+    await db.vaultMeta.bulkAdd(tabelas.vaultMeta)
+    await db.vaultEntries.bulkAdd(tabelas.vaultEntries)
   })
 }
 

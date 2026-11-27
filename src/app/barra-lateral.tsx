@@ -17,9 +17,9 @@ import {
   LayoutDashboard,
   ListChecks,
   ListOrdered,
+  Lock,
   PanelLeftClose,
   PanelLeftOpen,
-  Plus,
   Settings,
   Shapes,
   StickyNote,
@@ -192,6 +192,7 @@ export function BarraLateral({ isRecolhida, onAlternarRecolhida }: BarraLateralP
   const isNoInicio = useMatch('/inicio') !== null
   const isNasCategorias = useMatch('/categorias') !== null
   const isNoBackup = useMatch('/backup') !== null
+  const isNoCofre = useMatch('/cofre') !== null
   const isNosArquivados = useMatch('/arquivados') !== null
   const isNaVisaoGeral = useMatch('/dados/visao-geral') !== null
   const isNosNumeros = useMatch('/dados/numeros') !== null
@@ -292,8 +293,13 @@ export function BarraLateral({ isRecolhida, onAlternarRecolhida }: BarraLateralP
       aviso: lembreteDeBackup,
     },
     { nome: 'Tema', icone: Contrast, classeDoArco: 'stroke-roda-tema', isTema: true },
-    // Reservado para um destino futuro: sem ação.
-    { nome: 'Reservado', icone: Plus, classeDoArco: 'stroke-border' },
+    {
+      nome: 'Cofre',
+      icone: Lock,
+      classeDoArco: 'stroke-roda-cofre',
+      para: '/cofre',
+      isAtiva: isNoCofre,
+    },
   ]
 
   const setoresDosDados: SetorDaRoda[] = [

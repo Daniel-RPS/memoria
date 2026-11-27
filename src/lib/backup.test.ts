@@ -35,6 +35,8 @@ function backupVazio(): Backup {
       sessions: [],
       lembretes: [],
       adiamentos: [],
+      vaultMeta: [],
+      vaultEntries: [],
     },
   }
 }
