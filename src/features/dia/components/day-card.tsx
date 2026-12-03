@@ -1,3 +1,4 @@
+import { useMenuDeAcoes } from '@/hooks/use-menu-de-acoes'
 import { memo, useId, useState, type ReactNode } from 'react'
 import { Folder } from 'lucide-react'
 import { toast } from 'sonner'
@@ -75,6 +76,7 @@ function DayCardComponent({
   const corBase = classificacao ? corNaTela(classificacao.cor) : 'var(--color-caneta)'
 
   const isSelecionavel = isSelecionando && podeCopiarGrupo(grupo)
+  const menu = useMenuDeAcoes(!isSelecionavel)
   const isSelecionado = isSelecionavel && selecionados.has(card.id)
 
   const progresso = progressoDoGrupo(grupo)
@@ -98,6 +100,7 @@ function DayCardComponent({
 
   return (
     <article
+      {...menu.alvo}
       aria-label={`Grupo ${titulo}`}
       className={cn(
         'group/cartao relative flex w-full flex-col overflow-hidden rounded-lg transition-colors motion-reduce:transition-none',
@@ -260,7 +263,12 @@ function DayCardComponent({
           </div>
 
           {!isSelecionavel && (
-            <MenuGrupo grupo={grupo} hoje={hoje} onRenomear={() => setIsEditandoTitulo(true)} />
+            <MenuGrupo
+              menu={menu}
+              grupo={grupo}
+              hoje={hoje}
+              onRenomear={() => setIsEditandoTitulo(true)}
+            />
           )}
         </div>
       </header>

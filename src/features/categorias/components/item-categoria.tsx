@@ -1,3 +1,5 @@
+import { ConteudoMenuDeAcoes, GatilhoMenuDeAcoes, MenuDeAcoes } from '@/components/menu-de-acoes'
+import { useMenuDeAcoes } from '@/hooks/use-menu-de-acoes'
 import { useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -9,13 +11,7 @@ import { SeletorIcone } from '@/components/icones/seletor-icone'
 import { SeletorCor } from '@/components/seletor-cor'
 import { TituloEditavel } from '@/components/titulo-editavel'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { useAcoesCategoria } from '@/hooks/use-acoes-categoria'
 import {
   NOMES_DO_TIPO,
@@ -54,6 +50,7 @@ function descreverMudancaDeTipo(categoria: Category, uso: UsoDaCategoria) {
  * (mover para o outro tipo, excluir).
  */
 export function ItemCategoria({ categoria, uso }: ItemCategoriaProps) {
+  const menu = useMenuDeAcoes()
   const { atualizarCategoria, definirIconeDaCategoria, excluirCategoria, moverCategoriaDeTipo } =
     useAcoesCategoria()
   const [isEditando, setIsEditando] = useState(false)
@@ -92,6 +89,7 @@ export function ItemCategoria({ categoria, uso }: ItemCategoriaProps) {
 
   return (
     <li
+      {...menu.alvo}
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
@@ -137,8 +135,8 @@ export function ItemCategoria({ categoria, uso }: ItemCategoriaProps) {
           />
         </div>
         <span className="shrink-0 text-sm text-grafite tabular-nums">{textoDoUso(usoDoTipo)}</span>
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
+        <MenuDeAcoes menu={menu}>
+          <GatilhoMenuDeAcoes asChild>
             <Button
               variant="ghost"
               size="icon-sm"
@@ -147,8 +145,8 @@ export function ItemCategoria({ categoria, uso }: ItemCategoriaProps) {
             >
               <MoreHorizontal />
             </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          </GatilhoMenuDeAcoes>
+          <ConteudoMenuDeAcoes align="end">
             <DropdownMenuItem onSelect={handlePedirMudanca}>
               <ArrowRightLeft /> Mover para {destino}
             </DropdownMenuItem>
@@ -156,8 +154,8 @@ export function ItemCategoria({ categoria, uso }: ItemCategoriaProps) {
             <DropdownMenuItem variant="destructive" onSelect={() => setIsConfirmandoExclusao(true)}>
               <Trash2 /> Excluir
             </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+          </ConteudoMenuDeAcoes>
+        </MenuDeAcoes>
       </div>
 
       <ConfirmarExclusao

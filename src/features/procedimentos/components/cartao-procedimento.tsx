@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { useMenuDeAcoes } from '@/hooks/use-menu-de-acoes'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react'
 import { useDndContext } from '@dnd-kit/core'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS, useCombinedRefs } from '@dnd-kit/utilities'
@@ -11,7 +19,10 @@ import { IndicadorNotas } from '@/components/notas/indicador-notas'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { Procedure } from '@/db/types'
-import { alternarFavoritoProcedimento, moverProcedimento } from '@/db/repositories/procedure-repository'
+import {
+  alternarFavoritoProcedimento,
+  moverProcedimento,
+} from '@/db/repositories/procedure-repository'
 import type { DirecaoDeMover } from '@/domain/procedimentos'
 import { useQuantasNotas } from '@/hooks/contexto-painel-notas'
 import { useAcoesDeArquivo } from '@/hooks/use-acoes-de-arquivo'
@@ -42,6 +53,7 @@ type AlvoDoFoco = 'link' | DirecaoDeMover
  * no foco) e Alt+↑ / Alt+↓ com o cartão focado.
  */
 export function CartaoProcedimento({ procedimento, cor, ordem }: CartaoProcedimentoProps) {
+  const menu = useMenuDeAcoes()
   const previa = previaDoProcedimento(procedimento)
   const { arquivarComAviso } = useAcoesDeArquivo()
   const vinculo = vinculoDoProcedimento(procedimento)
@@ -99,6 +111,7 @@ export function CartaoProcedimento({ procedimento, cor, ordem }: CartaoProcedime
 
   return (
     <div
+      {...menu.alvo}
       ref={refDoCartao}
       onPointerDown={ordem ? handlePointerDown : undefined}
       style={{ transform: CSS.Translate.toString(transform), transition }}
@@ -108,6 +121,7 @@ export function CartaoProcedimento({ procedimento, cor, ordem }: CartaoProcedime
       )}
     >
       <Link
+        data-link-do-menu=""
         ref={linkRef}
         draggable={false}
         to={`/procedimentos/${procedimento.id}`}
@@ -150,6 +164,7 @@ export function CartaoProcedimento({ procedimento, cor, ordem }: CartaoProcedime
         </span>
       </Link>
       <MenuDoCartao
+        menu={menu}
         nome={procedimento.titulo}
         onArquivar={() =>
           void arquivarComAviso({ procedimentos: [procedimento.id] }, ['procedimento'])

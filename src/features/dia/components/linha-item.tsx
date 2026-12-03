@@ -1,3 +1,4 @@
+import { useMenuDeAcoes } from '@/hooks/use-menu-de-acoes'
 import { memo, useState, type ReactNode } from 'react'
 import { CornerDownRight } from 'lucide-react'
 import { Link } from 'react-router'
@@ -60,6 +61,7 @@ function LinhaItemComponent({ item, data, hoje, alca, variant = 'line' }: LinhaI
   const isConcluido = item.status === 'concluido'
   const isTransferido = item.status === 'transferido'
   const isSelecionavel = isSelecionando && isPendente
+  const menu = useMenuDeAcoes(!isSelecionavel)
   const isSelecionado = isPendente && selecionados.has(item.id)
   const isAtrasado = isPendenteDeAntes(item, data, hoje)
   const isEmAndamento = isPendente && item.emAndamento === true
@@ -92,6 +94,7 @@ function LinhaItemComponent({ item, data, hoje, alca, variant = 'line' }: LinhaI
   if (variant === 'card') {
     return (
       <div
+        {...menu.alvo}
         className={cn(
           'group/linha relative flex h-full flex-col overflow-hidden rounded-md border border-pauta bg-papel/90 dark:bg-card/75 p-2.5 shadow-none transition-colors motion-reduce:transition-none hover:border-caneta/45',
           isSelecionado && 'bg-accent border-caneta/50',
@@ -159,6 +162,7 @@ function LinhaItemComponent({ item, data, hoje, alca, variant = 'line' }: LinhaI
               className="absolute top-1 right-1 z-10 rounded-md bg-papel opacity-0 group-hover/linha:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100"
             >
               <MenuItemGrupo
+                menu={menu}
                 item={item}
                 data={data}
                 hoje={hoje}
@@ -232,7 +236,7 @@ function LinhaItemComponent({ item, data, hoje, alca, variant = 'line' }: LinhaI
   }
 
   return (
-    <div className="border-b border-pauta">
+    <div {...menu.alvo} className="border-b border-pauta">
       <div
         data-em-andamento={isEmAndamento || undefined}
         data-prioridade={isPrioritario || undefined}
@@ -328,6 +332,7 @@ function LinhaItemComponent({ item, data, hoje, alca, variant = 'line' }: LinhaI
         </div>
         {!isSelecionavel && (
           <MenuItemGrupo
+            menu={menu}
             item={item}
             data={data}
             hoje={hoje}

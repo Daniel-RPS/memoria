@@ -1,3 +1,4 @@
+import { useMenuDeAcoes } from '@/hooks/use-menu-de-acoes'
 import { memo, useState, type ReactNode } from 'react'
 import { Paperclip } from 'lucide-react'
 import { cn } from 'cn'
@@ -64,6 +65,7 @@ function LinhaTarefaComponent({
   const { isSelecionando, selecionados, alternar } = useSelecaoDaFolha()
   const abrirPopup = useAbrirPopupSubetapas()
   const isSelecionavel = isSelecionando && !isConcluida
+  const menu = useMenuDeAcoes(!isSelecionavel)
   const isSelecionada = !isConcluida && selecionados.has(tarefa.id)
 
   function handleSalvarTitulo(titulo: string) {
@@ -99,6 +101,7 @@ function LinhaTarefaComponent({
   if (variant === 'card') {
     return (
       <div
+        {...menu.alvo}
         className={cn(
           'group/linha relative flex h-full flex-col overflow-hidden rounded-md border border-pauta bg-papel p-2.5 pl-3 transition-colors motion-reduce:transition-none hover:border-caneta/45 shadow-xs',
           isSelecionada && 'bg-accent border-caneta/50',
@@ -178,6 +181,7 @@ function LinhaTarefaComponent({
               className="absolute top-1 right-1 z-10 rounded-md bg-papel opacity-0 group-hover/linha:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100"
             >
               <MenuTarefa
+                menu={menu}
                 tarefa={tarefa}
                 hoje={hoje}
                 onRenomear={() => setIsEditando(true)}
@@ -285,7 +289,7 @@ function LinhaTarefaComponent({
   }
 
   return (
-    <div className="relative border-b border-pauta">
+    <div {...menu.alvo} className="relative border-b border-pauta">
       <div
         data-em-andamento={isEmAndamento || undefined}
         data-prioridade={isPrioritaria || undefined}
@@ -400,6 +404,7 @@ function LinhaTarefaComponent({
         </div>
         {!isSelecionavel && (
           <MenuTarefa
+            menu={menu}
             tarefa={tarefa}
             hoje={hoje}
             onRenomear={() => setIsEditando(true)}

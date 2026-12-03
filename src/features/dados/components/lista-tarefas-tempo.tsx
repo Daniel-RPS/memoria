@@ -1,3 +1,6 @@
+import { ConteudoMenuDeAcoes, MenuDeAcoes } from '@/components/menu-de-acoes'
+import { useMenuDeAcoes } from '@/hooks/use-menu-de-acoes'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useState, type FormEvent } from 'react'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
@@ -236,78 +239,17 @@ export function ListaTarefasTempo({ categorias, isFiltrando = false }: ListaTare
                           aria-label={`Sessões de ${tarefa.titulo}`}
                           className="mt-1.5 grid gap-1 pl-2 border-l border-pauta/50"
                         >
-                          {tarefa.sessoes.map((sessao) => {
-                            const dataTexto = format(
-                              deDataLocal(sessao.dataLocal),
-                              'cccccc, dd/MM',
-                              {
-                                locale: ptBR,
-                              },
-                            )
-                            const inicioTexto = format(new Date(sessao.inicio), 'HH:mm')
-                            const fimTexto = sessao.fim
-                              ? format(new Date(sessao.fim), 'HH:mm')
-                              : 'agora'
-                            const isCurta = sessao.duracaoNoPeriodoMs < 60_000
-
-                            return (
-                              <li
-                                key={sessao.id}
-                                data-sessao-id={sessao.id}
-                                className={cn(
-                                  'flex flex-wrap items-center justify-between gap-2 py-0.5 text-xs',
-                                  isCurta ? 'opacity-60 text-grafite' : 'text-grafite',
-                                )}
-                              >
-                                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 tabular-nums">
-                                  <span>{dataTexto}</span>
-                                  <span
-                                    className={cn(
-                                      'font-medium',
-                                      isCurta ? 'text-grafite' : 'text-tinta',
-                                    )}
-                                  >
-                                    {inicioTexto} – {fimTexto}
-                                  </span>
-                                  <span
-                                    className={
-                                      isCurta ? 'text-grafite' : 'text-violeta-profundo font-medium'
-                                    }
-                                  >
-                                    {formatarDuracao(sessao.duracaoNoPeriodoMs)}
-                                  </span>
-                                  {sessao.subetapa && (
-                                    <span className="text-grafite">{sessao.subetapa.titulo}</span>
-                                  )}
-                                </div>
-
-                                <div className="flex items-center gap-1">
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    aria-label={`Editar sessão de ${tarefa.titulo} (${inicioTexto}–${fimTexto})`}
-                                    onClick={() => handleAbrirEdicao(sessao, tarefa.titulo)}
-                                    className="size-6 text-grafite hover:text-tinta"
-                                  >
-                                    <Pencil className="size-3.5" />
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    aria-label={`Excluir sessão de ${tarefa.titulo} (${inicioTexto}–${fimTexto})`}
-                                    onClick={() =>
-                                      setSessaoExcluindo({ sessao, tituloTarefa: tarefa.titulo })
-                                    }
-                                    className="size-6 text-grafite hover:text-destructive"
-                                  >
-                                    <Trash2 className="size-3.5" />
-                                  </Button>
-                                </div>
-                              </li>
-                            )
-                          })}
+                          {tarefa.sessoes.map((sessao) => (
+                            <LinhaSessao
+                              key={sessao.id}
+                              sessao={sessao}
+                              tituloTarefa={tarefa.titulo}
+                              onEditar={() => handleAbrirEdicao(sessao, tarefa.titulo)}
+                              onExcluir={() =>
+                                setSessaoExcluindo({ sessao, tituloTarefa: tarefa.titulo })
+                              }
+                            />
+                          ))}
                         </ul>
                       </li>
                     )
@@ -400,5 +342,78 @@ export function ListaTarefasTempo({ categorias, isFiltrando = false }: ListaTare
         </AlertDialogContent>
       </AlertDialog>
     </>
+  )
+}
+
+interface LinhaSessaoProps {
+  sessao: SessaoNoPeriodo
+  tituloTarefa: string
+  onEditar: () => void
+  onExcluir: () => void
+}
+
+function LinhaSessao({ sessao, tituloTarefa, onEditar, onExcluir }: LinhaSessaoProps) {
+  const menu = useMenuDeAcoes()
+  const dataTexto = format(deDataLocal(sessao.dataLocal), 'cccccc, dd/MM', {
+    locale: ptBR,
+  })
+  const inicioTexto = format(new Date(sessao.inicio), 'HH:mm')
+  const fimTexto = sessao.fim ? format(new Date(sessao.fim), 'HH:mm') : 'agora'
+  const isCurta = sessao.duracaoNoPeriodoMs < 60_000
+
+  return (
+    <li
+      {...menu.alvo}
+      data-sessao-id={sessao.id}
+      className={cn(
+        'flex flex-wrap items-center justify-between gap-2 py-0.5 text-xs',
+        isCurta ? 'opacity-60 text-grafite' : 'text-grafite',
+      )}
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 tabular-nums">
+        <span>{dataTexto}</span>
+        <span className={cn('font-medium', isCurta ? 'text-grafite' : 'text-tinta')}>
+          {inicioTexto} – {fimTexto}
+        </span>
+        <span className={isCurta ? 'text-grafite' : 'text-violeta-profundo font-medium'}>
+          {formatarDuracao(sessao.duracaoNoPeriodoMs)}
+        </span>
+        {sessao.subetapa && <span className="text-grafite">{sessao.subetapa.titulo}</span>}
+      </div>
+
+      <div className="flex items-center gap-1">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Editar sessão de ${tituloTarefa} (${inicioTexto}–${fimTexto})`}
+          onClick={onEditar}
+          data-retorno-menu-de-acoes=""
+          className="size-6 text-grafite hover:text-tinta"
+        >
+          <Pencil className="size-3.5" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Excluir sessão de ${tituloTarefa} (${inicioTexto}–${fimTexto})`}
+          onClick={onExcluir}
+          className="size-6 text-grafite hover:text-destructive"
+        >
+          <Trash2 className="size-3.5" />
+        </Button>
+      </div>
+      <MenuDeAcoes menu={menu}>
+        <ConteudoMenuDeAcoes aria-label={`Ações da sessão de ${tituloTarefa}`} className="w-auto">
+          <DropdownMenuItem onSelect={() => menu.transferirFoco(onEditar)}>
+            <Pencil /> Editar sessão
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => menu.transferirFoco(onExcluir)} variant="destructive">
+            <Trash2 /> Excluir sessão
+          </DropdownMenuItem>
+        </ConteudoMenuDeAcoes>
+      </MenuDeAcoes>
+    </li>
   )
 }

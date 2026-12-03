@@ -1,3 +1,4 @@
+import { useMenuDeAcoes } from '@/hooks/use-menu-de-acoes'
 import type { CSSProperties } from 'react'
 import { formatDistanceToNow, parseISO } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
@@ -31,6 +32,7 @@ interface CartaoNotaProps {
  * abre a nota; os links do vínculo ficam por cima.
  */
 export function CartaoNota({ item, cor, tiposDeAnexo, quantosDocumentos }: CartaoNotaProps) {
+  const menu = useMenuDeAcoes()
   const { nota, dono } = item
   const previa = previaDaNota(nota)
   const anexos = ANEXOS.filter(({ tipo }) => tiposDeAnexo?.has(tipo))
@@ -38,16 +40,19 @@ export function CartaoNota({ item, cor, tiposDeAnexo, quantosDocumentos }: Carta
 
   return (
     <article
+      {...menu.alvo}
       aria-label={tituloDaNota(nota)}
       className="group/cartao-menu relative flex h-full flex-col overflow-hidden rounded-md border border-pauta bg-card px-4 pt-3.5 pb-3 transition-colors focus-within:border-caneta/45 hover:border-caneta/45 hover:bg-accent/40 motion-reduce:transition-none"
       style={{ '--cor-do-cartao': cor } as CSSProperties}
     >
       <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-(--cor-do-cartao)" />
       <MenuDoCartao
+        menu={menu}
         nome={tituloDaNota(nota)}
         onArquivar={() => void arquivarComAviso({ notas: [nota.id] }, ['nota'])}
       />
       <Link
+        data-link-do-menu=""
         to={`/notas/${nota.id}`}
         className="line-clamp-2 pr-6 font-semibold leading-snug break-words outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-caneta"
       >

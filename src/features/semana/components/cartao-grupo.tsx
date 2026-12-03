@@ -1,3 +1,4 @@
+import { useMenuDeAcoes } from '@/hooks/use-menu-de-acoes'
 import type { DraggableAttributes, DraggableSyntheticListeners } from '@dnd-kit/core'
 import { useDndContext } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
@@ -86,6 +87,7 @@ function isForaDoArrasto(alvo: EventTarget) {
  * continua arrastável e alvo de soltar.
  */
 export function CartaoGrupo({ grupo, hoje, arrasto, isSobreposto }: CartaoGrupoProps) {
+  const menu = useMenuDeAcoes(!isSobreposto)
   const { serie, card } = grupo
   const { renomearGrupo, criarItem } = useAcoesGrupo()
   const [isEditando, setIsEditando] = useState(false)
@@ -124,7 +126,12 @@ export function CartaoGrupo({ grupo, hoje, arrasto, isSobreposto }: CartaoGrupoP
 
   return (
     <div
+      {...menu.alvo}
       {...(isArrastavel ? arrasto.listeners : undefined)}
+      onKeyDown={(evento) => {
+        menu.alvo.onKeyDown(evento)
+        if (!evento.defaultPrevented && isArrastavel) arrasto.listeners?.onKeyDown?.(evento)
+      }}
       onPointerDown={(evento) => {
         // Um item só sai pela alça dele (que já capturou o gesto antes de chegar aqui).
         if (isArrastavel && !isForaDoArrasto(evento.target)) {
@@ -244,7 +251,12 @@ export function CartaoGrupo({ grupo, hoje, arrasto, isSobreposto }: CartaoGrupoP
         {/* Recolhido também: o card abre fechado e as ações não podem sumir. */}
         {!isSobreposto && (
           <div data-sem-arrasto="" className="cursor-auto pt-0.5">
-            <MenuGrupo grupo={grupo} hoje={hoje} onRenomear={() => setIsEditando(true)} />
+            <MenuGrupo
+              menu={menu}
+              grupo={grupo}
+              hoje={hoje}
+              onRenomear={() => setIsEditando(true)}
+            />
           </div>
         )}
       </div>
@@ -362,6 +374,7 @@ function LinhaItem({
   alca,
   isSobreposto,
 }: ItemProps & { alca?: ReactNode; isSobreposto?: boolean }) {
+  const menu = useMenuDeAcoes(!isSobreposto)
   const { definirConclusaoItem, renomearItem } = useAcoesGrupo()
   const [isEditando, setIsEditando] = useState(false)
   // Na Semana as subetapas começam recolhidas: só o "1/3".
@@ -391,14 +404,12 @@ function LinhaItem({
     setIsFocandoNovaSubetapa(true)
   }
 
-  const duploClique = useDuploCliqueParaEditar(
-    () => setIsEditando(true),
-    !isEditando && isEditavel,
-  )
+  const duploClique = useDuploCliqueParaEditar(() => setIsEditando(true), !isEditando && isEditavel)
 
   return (
     <>
       <div
+        {...menu.alvo}
         data-em-andamento={isEmAndamento || undefined}
         data-prioridade={isPrioritario || undefined}
         data-selecionada={isSelecionado || undefined}
@@ -504,6 +515,7 @@ function LinhaItem({
         </span>
         {!isSobreposto && (
           <MenuItemGrupo
+            menu={menu}
             item={item}
             data={data}
             hoje={hoje}

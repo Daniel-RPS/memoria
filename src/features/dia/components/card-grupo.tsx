@@ -1,3 +1,4 @@
+import { useMenuDeAcoes } from '@/hooks/use-menu-de-acoes'
 import { useState, type ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { toast } from 'sonner'
@@ -60,6 +61,7 @@ export function CardGrupo({ grupo, hoje, alca, pendentes }: CardGrupoProps) {
   const total = progresso.pendentes + progresso.feitos + progresso.transferidos
   const idItens = `itens-${card.id}`
   const isSelecionavel = isSelecionando && podeCopiarGrupo(grupo)
+  const menu = useMenuDeAcoes(!isSelecionavel)
   const isSelecionado = isSelecionavel && selecionados.has(card.id)
   const cor = classificacao ? corNaTela(classificacao.cor) : 'var(--grafite)'
   const itensParados = grupo.itens.filter((item) => item.status !== 'pendente')
@@ -81,6 +83,7 @@ export function CardGrupo({ grupo, hoje, alca, pendentes }: CardGrupoProps) {
 
   return (
     <section
+      {...menu.alvo}
       aria-label={`Grupo ${serie.titulo}`}
       className={cn('relative bg-papel', isSelecionado && 'bg-accent')}
     >
@@ -182,7 +185,7 @@ export function CardGrupo({ grupo, hoje, alca, pendentes }: CardGrupoProps) {
           )}
         </div>
         {!isSelecionavel && (
-          <MenuGrupo grupo={grupo} hoje={hoje} onRenomear={() => setIsEditando(true)} />
+          <MenuGrupo menu={menu} grupo={grupo} hoje={hoje} onRenomear={() => setIsEditando(true)} />
         )}
       </div>
 

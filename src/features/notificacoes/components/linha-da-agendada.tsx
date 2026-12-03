@@ -1,15 +1,12 @@
+import { ConteudoMenuDeAcoes, GatilhoMenuDeAcoes, MenuDeAcoes } from '@/components/menu-de-acoes'
+import { useMenuDeAcoes } from '@/hooks/use-menu-de-acoes'
 import { useRef, useState } from 'react'
 import { Bell, BellOff, MoreHorizontal, Pencil } from 'lucide-react'
 import { Link } from 'react-router'
 import { cn } from 'cn'
 import { AvisosDoAlvo } from '@/components/lembretes/avisos-da-tarefa'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import type { AlvoDetalhado } from '@/db/repositories/lembrete-repository'
@@ -28,6 +25,7 @@ interface LinhaDaAgendadaProps {
 
 /** Uma tarefa com avisos por vir: título (leva ao dia), detalhe, chips e menu ⋯. */
 export function LinhaDaAgendada({ linha, agora }: LinhaDaAgendadaProps) {
+  const menu = useMenuDeAcoes()
   const { alvo } = linha
   const [isEditando, setIsEditando] = useState(false)
   const removerAvisos = useRemoverAvisos()
@@ -37,7 +35,10 @@ export function LinhaDaAgendada({ linha, agora }: LinhaDaAgendadaProps) {
 
   return (
     <li>
-      <GlassCard className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:gap-4">
+      <GlassCard
+        {...menu.alvo}
+        className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:gap-4"
+      >
         <Link
           to={`/dia/${alvo.data}`}
           className="group/link min-w-0 flex-1 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -72,9 +73,9 @@ export function LinhaDaAgendada({ linha, agora }: LinhaDaAgendadaProps) {
             })}
           </ul>
           <Popover open={isEditando} onOpenChange={setIsEditando}>
-            <DropdownMenu modal={false}>
+            <MenuDeAcoes menu={menu}>
               <PopoverAnchor asChild>
-                <DropdownMenuTrigger asChild>
+                <GatilhoMenuDeAcoes asChild>
                   <Button
                     variant="ghost"
                     size="icon-sm"
@@ -83,9 +84,9 @@ export function LinhaDaAgendada({ linha, agora }: LinhaDaAgendadaProps) {
                   >
                     <MoreHorizontal />
                   </Button>
-                </DropdownMenuTrigger>
+                </GatilhoMenuDeAcoes>
               </PopoverAnchor>
-              <DropdownMenuContent
+              <ConteudoMenuDeAcoes
                 align="end"
                 className="w-auto min-w-44"
                 onCloseAutoFocus={(evento) => {
@@ -113,8 +114,8 @@ export function LinhaDaAgendada({ linha, agora }: LinhaDaAgendadaProps) {
                 >
                   <BellOff /> Remover avisos
                 </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+              </ConteudoMenuDeAcoes>
+            </MenuDeAcoes>
             <PopoverContent align="end" className="w-72 p-3">
               {isEditando && (
                 <AvisosDoAlvo

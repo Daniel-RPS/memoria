@@ -1,3 +1,5 @@
+import { ConteudoMenuDeAcoes, GatilhoMenuDeAcoes, MenuDeAcoes } from '@/components/menu-de-acoes'
+import { type EstadoMenuDeAcoes } from '@/hooks/use-menu-de-acoes'
 import { useRef, useState } from 'react'
 import {
   Archive,
@@ -29,14 +31,11 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { ItensDeNotaDoMenu } from '@/components/notas/itens-de-nota-do-menu'
 import { RodapeTempoDoMenu } from '@/components/rodape-tempo-do-menu'
@@ -54,6 +53,7 @@ import { useAcoesTarefa } from '@/features/dia/hooks/use-acoes-tarefa'
 import { useGruposDoDia } from '@/features/dia/hooks/contexto-extras'
 
 interface MenuTarefaProps {
+  menu: EstadoMenuDeAcoes
   tarefa: Task
   hoje: DataLocal
   onRenomear: () => void
@@ -70,6 +70,7 @@ interface MenuTarefaProps {
  * excluir. Item de grupo usa a categoria do grupo e pode sair dele.
  */
 export function MenuTarefa({
+  menu,
   tarefa,
   hoje,
   onRenomear,
@@ -86,7 +87,6 @@ export function MenuTarefa({
   const { marcarEmAndamento, pararAndamento } = useAndamento()
   const { marcarPrioridade, tirarPrioridade } = usePrioridade()
   const { removerHorario } = useHorario()
-  const [isMenuAberto, setIsMenuAberto] = useState(false)
   const [isConfirmandoExclusao, setIsConfirmandoExclusao] = useState(false)
   const [isEscolhendoDia, setIsEscolhendoDia] = useState(false)
   const isPendente = tarefa.status === 'pendente'
@@ -99,9 +99,8 @@ export function MenuTarefa({
 
   return (
     <>
-      {/* modal={false}: evita o body travado ao abrir o diálogo de exclusão a partir do menu. */}
-      <DropdownMenu open={isMenuAberto} onOpenChange={setIsMenuAberto} modal={false}>
-        <DropdownMenuTrigger asChild>
+      <MenuDeAcoes menu={menu}>
+        <GatilhoMenuDeAcoes asChild>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -110,8 +109,8 @@ export function MenuTarefa({
           >
             <MoreHorizontal />
           </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
+        </GatilhoMenuDeAcoes>
+        <ConteudoMenuDeAcoes
           align="end"
           collisionPadding={8}
           // Botão pequeno: o menu tem largura própria, não a do botão.
@@ -185,7 +184,7 @@ export function MenuTarefa({
             tipo="grupo"
             atual={tarefa}
             onEscolher={(categoria) => void definirCategoria(tarefa.id, categoria)}
-            onFechar={() => setIsMenuAberto(false)}
+            onFechar={menu.fechar}
           />
           {isPendente && gruposDoDia.length > 0 && (
             <DropdownMenuSub>
@@ -214,8 +213,8 @@ export function MenuTarefa({
             <Trash2 /> Excluir…
           </DropdownMenuItem>
           <RodapeTempoDoMenu alvo={{ tipo: 'tarefa', id: tarefa.id }} />
-        </DropdownMenuContent>
-      </DropdownMenu>
+        </ConteudoMenuDeAcoes>
+      </MenuDeAcoes>
 
       <DialogoEscolherDia
         isAberto={isEscolhendoDia}

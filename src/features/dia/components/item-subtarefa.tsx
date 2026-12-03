@@ -1,3 +1,5 @@
+import { ConteudoMenuDeAcoes, GatilhoMenuDeAcoes, MenuDeAcoes } from '@/components/menu-de-acoes'
+import { useMenuDeAcoes } from '@/hooks/use-menu-de-acoes'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useRef } from 'react'
@@ -5,12 +7,7 @@ import { MoreHorizontal, Pencil, Play, Square, Trash2 } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import type { Subtask } from '@/db/types'
 import { useSelecaoDaFolha } from '@/features/dia/hooks/use-selecao'
 import { useAcoesSubtarefa } from '@/features/dia/hooks/use-acoes-subtarefa'
@@ -46,6 +43,7 @@ export function ItemSubtarefa({
   onApagarVazio,
   isCompacto = false,
 }: ItemSubtarefaProps) {
+  const menu = useMenuDeAcoes()
   const { definirConclusaoSubtarefa, renomearSubtarefa, excluirSubtarefa } = useAcoesSubtarefa()
   const { selecionados, tipo } = useSelecaoDaFolha()
   const isSelecionada = tipo === 'subetapas' && selecionados.has(subtarefa.id)
@@ -78,6 +76,7 @@ export function ItemSubtarefa({
 
   return (
     <li
+      {...menu.alvo}
       ref={setNodeRef}
       {...duploClique}
       style={{ transform: CSS.Translate.toString(transform), transition }}
@@ -139,8 +138,8 @@ export function ItemSubtarefa({
           </span>
         )
       )}
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
+      <MenuDeAcoes menu={menu}>
+        <GatilhoMenuDeAcoes asChild>
           <Button
             variant="ghost"
             size="icon-xs"
@@ -149,8 +148,8 @@ export function ItemSubtarefa({
           >
             <MoreHorizontal />
           </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
+        </GatilhoMenuDeAcoes>
+        <ConteudoMenuDeAcoes
           align="end"
           collisionPadding={8}
           className="w-auto min-w-40"
@@ -188,8 +187,8 @@ export function ItemSubtarefa({
             <Trash2 /> Excluir
           </DropdownMenuItem>
           {tempos && <RodapeTempoDoMenu alvo={{ tipo: 'subetapa', id: chave }} />}
-        </DropdownMenuContent>
-      </DropdownMenu>
+        </ConteudoMenuDeAcoes>
+      </MenuDeAcoes>
     </li>
   )
 }

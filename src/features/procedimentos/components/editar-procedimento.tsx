@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { Archive, Star, StickyNote, Trash2 } from 'lucide-react'
 import { useNavigate } from 'react-router'
+import { ConteudoMenuDeAcoes, MenuDeAcoes } from '@/components/menu-de-acoes'
+import { useMenuDeAcoes } from '@/hooks/use-menu-de-acoes'
+import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,12 +37,14 @@ interface EditarProcedimentoProps {
 
 /** Formulário que grava sozinho cada mudança válida, e a exclusão com confirmação. */
 export function EditarProcedimento({ id, titulo, valoresIniciais }: EditarProcedimentoProps) {
+  const menu = useMenuDeAcoes()
   const navigate = useNavigate()
   const { arquivarComAviso } = useAcoesDeArquivo()
   const [isConfirmandoExclusao, setIsConfirmandoExclusao] = useState(false)
   const vinculo = vinculoDoProcedimento({ id })
   const quantasNotas = useQuantasNotas(vinculo)
   const { abrir: abrirNotas } = usePainelDeNotas()
+  const rotuloFavorito = valoresIniciais.favorito ? 'Remover dos favoritos' : 'Favoritar'
   const { mudar, isPendente, salvarAgora } = useSalvarComAtraso<DadosProcedimento | null>(
     null,
     async (dados) => {
@@ -60,21 +65,34 @@ export function EditarProcedimento({ id, titulo, valoresIniciais }: EditarProced
     navigate('/procedimentos', { replace: true })
   }
 
+  function handleAlternarFavorito() {
+    void alternarFavoritoProcedimento(id)
+  }
+
+  function handleAbrirNotas() {
+    void abrirNotas(vinculo)
+  }
+
+  function handlePedirExclusao() {
+    setIsConfirmandoExclusao(true)
+  }
+
   return (
     <>
       <FormularioProcedimento
         valoresIniciais={valoresIniciais}
         onAlterar={mudar}
         situacao={
-          <div className="flex items-center gap-2">
+          <div {...menu.alvo} className="flex items-center gap-2">
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={valoresIniciais.favorito ? 'Remover dos favoritos' : 'Favoritar'}
-                  onClick={() => void alternarFavoritoProcedimento(id)}
+                  aria-label={rotuloFavorito}
+                  data-retorno-menu-de-acoes=""
+                  onClick={handleAlternarFavorito}
                   className="text-grafite hover:text-amber-500 focus-visible:text-amber-500"
                 >
                   <Star
@@ -86,9 +104,7 @@ export function EditarProcedimento({ id, titulo, valoresIniciais }: EditarProced
                   />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>
-                {valoresIniciais.favorito ? 'Remover dos favoritos' : 'Favoritar'}
-              </TooltipContent>
+              <TooltipContent>{rotuloFavorito}</TooltipContent>
             </Tooltip>
             <Button
               type="button"
@@ -96,13 +112,36 @@ export function EditarProcedimento({ id, titulo, valoresIniciais }: EditarProced
               size="sm"
               className="text-grafite tabular-nums"
               aria-label={quantasNotas > 0 ? `Notas: ${textoQuantasNotas(quantasNotas)}` : 'Notas'}
-              onClick={() => void abrirNotas(vinculo)}
+              onClick={handleAbrirNotas}
             >
               <StickyNote /> Notas{quantasNotas > 0 && ` ${quantasNotas}`}
             </Button>
             <p role="status" className="text-sm text-grafite">
               {isPendente ? 'Salvando…' : 'Salvo'}
             </p>
+            <MenuDeAcoes menu={menu}>
+              <ConteudoMenuDeAcoes
+                aria-label={`Ações de ${titulo}`}
+                className="w-auto"
+                onCloseAutoFocus={(evento) => {
+                  if (isConfirmandoExclusao) evento.preventDefault()
+                }}
+              >
+                <DropdownMenuItem onSelect={handleAlternarFavorito}>
+                  <Star /> {rotuloFavorito}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={handleAbrirNotas}>
+                  <StickyNote /> Notas{quantasNotas > 0 && ` ${quantasNotas}`}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => void handleArquivar()}>
+                  <Archive /> Arquivar procedimento
+                </DropdownMenuItem>
+                <DropdownMenuItem variant="destructive" onSelect={handlePedirExclusao}>
+                  <Trash2 /> Excluir procedimento…
+                </DropdownMenuItem>
+              </ConteudoMenuDeAcoes>
+            </MenuDeAcoes>
           </div>
         }
         rodape={
@@ -119,7 +158,7 @@ export function EditarProcedimento({ id, titulo, valoresIniciais }: EditarProced
               type="button"
               variant="ghost"
               className="text-grafite"
-              onClick={() => setIsConfirmandoExclusao(true)}
+              onClick={handlePedirExclusao}
             >
               <Trash2 /> Excluir procedimento…
             </Button>

@@ -1,3 +1,5 @@
+import { ConteudoMenuDeAcoes, GatilhoMenuDeAcoes, MenuDeAcoes } from '@/components/menu-de-acoes'
+import { type EstadoMenuDeAcoes } from '@/hooks/use-menu-de-acoes'
 import { useRef, useState } from 'react'
 import {
   Archive,
@@ -19,13 +21,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { ItensDeNotaDoMenu } from '@/components/notas/itens-de-nota-do-menu'
 import { SubmenuCategoria } from '@/components/seletor-categoria/submenu-categoria'
 import type { DataLocal } from '@/db/types'
@@ -36,6 +32,7 @@ import { pendentesDo, rotuloLevarAdiante, type GrupoDoDia } from '@/lib/grupos'
 import { useAcoesGrupo } from '@/features/dia/hooks/use-acoes-grupo'
 
 interface MenuGrupoProps {
+  menu: EstadoMenuDeAcoes
   grupo: GrupoDoDia
   hoje: DataLocal
   onRenomear: () => void
@@ -45,12 +42,11 @@ interface MenuGrupoProps {
  * Ações do card. Levar pendentes: o card fica aqui e os itens pendentes vão para o card da
  * mesma série no outro dia. Sem pendentes, não há o que levar.
  */
-export function MenuGrupo({ grupo, hoje, onRenomear }: MenuGrupoProps) {
+export function MenuGrupo({ menu, grupo, hoje, onRenomear }: MenuGrupoProps) {
   const { card, serie } = grupo
   const { excluirGrupo, definirCategoriaDoGrupo } = useAcoesGrupo()
   const { arquivarComAviso } = useAcoesDeArquivo()
   const { adiar } = useMoverTarefas()
-  const [isMenuAberto, setIsMenuAberto] = useState(false)
   const [isConfirmandoExclusao, setIsConfirmandoExclusao] = useState(false)
   const [isEscolhendoDia, setIsEscolhendoDia] = useState(false)
   const quantidadePendentes = pendentesDo(grupo).length
@@ -61,8 +57,8 @@ export function MenuGrupo({ grupo, hoje, onRenomear }: MenuGrupoProps) {
 
   return (
     <>
-      <DropdownMenu open={isMenuAberto} onOpenChange={setIsMenuAberto} modal={false}>
-        <DropdownMenuTrigger asChild>
+      <MenuDeAcoes menu={menu}>
+        <GatilhoMenuDeAcoes asChild>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -71,8 +67,8 @@ export function MenuGrupo({ grupo, hoje, onRenomear }: MenuGrupoProps) {
           >
             <MoreHorizontal />
           </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
+        </GatilhoMenuDeAcoes>
+        <ConteudoMenuDeAcoes
           align="end"
           collisionPadding={8}
           // Botão pequeno: o menu tem largura própria, não a do botão.
@@ -109,7 +105,7 @@ export function MenuGrupo({ grupo, hoje, onRenomear }: MenuGrupoProps) {
             tipo="grupo"
             atual={serie}
             onEscolher={(categoria) => void definirCategoriaDoGrupo(serie.id, categoria)}
-            onFechar={() => setIsMenuAberto(false)}
+            onFechar={menu.fechar}
           />
           <DropdownMenuItem onSelect={() => void arquivarComAviso({ cards: [card.id] }, ['grupo'])}>
             <Archive /> Arquivar
@@ -118,8 +114,8 @@ export function MenuGrupo({ grupo, hoje, onRenomear }: MenuGrupoProps) {
           <DropdownMenuItem variant="destructive" onSelect={() => setIsConfirmandoExclusao(true)}>
             <Trash2 /> Excluir…
           </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+        </ConteudoMenuDeAcoes>
+      </MenuDeAcoes>
 
       <DialogoLevarPendentes
         grupo={grupo}

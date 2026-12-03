@@ -1,6 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { Archive, Trash2 } from 'lucide-react'
 import { cn } from 'cn'
+import { ConteudoMenuDeAcoes, MenuDeAcoes } from '@/components/menu-de-acoes'
+import { useMenuDeAcoes } from '@/hooks/use-menu-de-acoes'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { PainelAnexos } from '@/components/anexos/painel-anexos'
 import { CaminhoDoVinculo } from '@/components/notas/caminho-do-vinculo'
 import { VincularA } from '@/components/notas/vincular-a'
@@ -48,6 +51,7 @@ export function EditorNota({
   onExcluida,
   onVinculoTrocado,
 }: EditorNotaProps) {
+  const menu = useMenuDeAcoes()
   const [isConfirmando, setIsConfirmando] = useState(false)
   const { arquivarComAviso } = useAcoesDeArquivo()
   const dono = useDonoDoVinculo(nota.vinculo)
@@ -73,6 +77,10 @@ export function EditorNota({
     onExcluida()
   }
 
+  function handlePedirExclusao() {
+    setIsConfirmando(true)
+  }
+
   async function handleVincular(vinculo: Vinculo | undefined) {
     await vincularNota(nota.id, vinculo)
     onVinculoTrocado?.(vinculo)
@@ -80,11 +88,34 @@ export function EditorNota({
 
   return (
     <>
-      <div className="flex items-baseline justify-between gap-4">
+      <div
+        {...menu.alvo}
+        role="group"
+        aria-label="Ações da nota"
+        aria-haspopup="menu"
+        tabIndex={0}
+        className="flex items-baseline justify-between gap-4 rounded-sm focus-visible:outline-2 focus-visible:outline-caneta"
+      >
         {inicio ?? <span />}
         <span aria-live="polite" className="text-sm text-grafite">
           {isSalvando ? 'Salvando…' : 'Salvo'}
         </span>
+        <MenuDeAcoes menu={menu}>
+          <ConteudoMenuDeAcoes
+            aria-label={`Ações de ${tituloDaNota(nota)}`}
+            className="w-auto"
+            onCloseAutoFocus={(evento) => {
+              if (isConfirmando) evento.preventDefault()
+            }}
+          >
+            <DropdownMenuItem onSelect={() => void handleArquivar()}>
+              <Archive /> Arquivar nota
+            </DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onSelect={handlePedirExclusao}>
+              <Trash2 /> Excluir nota…
+            </DropdownMenuItem>
+          </ConteudoMenuDeAcoes>
+        </MenuDeAcoes>
       </div>
 
       <label className="mt-2 block">
@@ -141,7 +172,7 @@ ${conteudo.valor}`} className="mt-2" />
         <Button variant="ghost" className="text-grafite" onClick={() => void handleArquivar()}>
           <Archive /> Arquivar nota
         </Button>
-        <Button variant="ghost" className="text-grafite" onClick={() => setIsConfirmando(true)}>
+        <Button variant="ghost" className="text-grafite" onClick={handlePedirExclusao}>
           <Trash2 /> Excluir nota…
         </Button>
       </div>

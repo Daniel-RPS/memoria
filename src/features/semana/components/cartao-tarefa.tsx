@@ -1,6 +1,11 @@
 import { useId, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { Bell, CalendarDays, Check, Clock } from 'lucide-react'
 import { cn } from 'cn'
+import { ConteudoMenuDeAcoes, MenuDeAcoes } from '@/components/menu-de-acoes'
+import { type EstadoMenuDeAcoes } from '@/hooks/use-menu-de-acoes'
+import { ItensDeNotaDoMenu } from '@/components/notas/itens-de-nota-do-menu'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { FileteDeAndamento, IndicadorAndamento } from '@/components/indicador-andamento'
 import { IndicadorPrioridade } from '@/components/indicador-prioridade'
 import { HorarioDaTarefa } from '@/components/horario/horario-da-tarefa'
@@ -25,10 +30,17 @@ interface CartaoTarefaProps {
   hoje: DataLocal
   /** Cópia que acompanha o ponteiro enquanto arrasta. */
   isSobreposto?: boolean
+  menu?: EstadoMenuDeAcoes
 }
 
 /** Tarefa compacta da semana: uma linha da pauta com caixa, título e sinais (atraso, categoria). */
-export function CartaoTarefa({ tarefa, subtarefas, hoje, isSobreposto }: CartaoTarefaProps) {
+export function CartaoTarefa({ tarefa, subtarefas, hoje, isSobreposto, menu }: CartaoTarefaProps) {
+  const navegar = useNavigate()
+  const destino = `/dia/${tarefa.data}`
+  const vinculo = { tipo: 'tarefa', id: tarefa.id } as const
+  function handleConcluir() {
+    void definirConclusao(tarefa.id, true)
+  }
   const classificacao = classificarTarefa(tarefa, useCategoriasDoContexto())
   const corNaTela = useCorNaTela()
   const dias = diasPendente(tarefa, hoje)
@@ -59,13 +71,13 @@ export function CartaoTarefa({ tarefa, subtarefas, hoje, isSobreposto }: CartaoT
       {isEmAndamento && <FileteDeAndamento />}
       <Checkbox
         checked={false}
-        onCheckedChange={() => void definirConclusao(tarefa.id, true)}
+        onCheckedChange={handleConcluir}
         aria-label={`Concluir ${tarefa.titulo}`}
         className="mt-px size-3.5 rounded-[3px] border-[1.5px] border-tinta/45 bg-papel"
       />
       <div className="min-w-0 flex-1">
         {isPrioritaria && <IndicadorPrioridade isCompacto className="mr-1 align-[-0.125rem]" />}
-        <TituloQueLevaAoDia titulo={tarefa.titulo} destino={`/dia/${tarefa.data}`} />
+        <TituloQueLevaAoDia titulo={tarefa.titulo} destino={destino} />
         {isEmAndamento && <IndicadorAndamento isCompacto className="ml-1.5" />}
         {!isSobreposto && (
           <HorarioDaTarefa
@@ -92,7 +104,7 @@ export function CartaoTarefa({ tarefa, subtarefas, hoje, isSobreposto }: CartaoT
         )}
         {!isSobreposto && (
           <IndicadorNotas
-            vinculo={{ tipo: 'tarefa', id: tarefa.id }}
+            vinculo={vinculo}
             titulo={tarefa.titulo}
             revelarCom="linha"
             className="my-0 ml-1 inline-flex h-4 px-0 align-[-0.125rem]"
@@ -140,6 +152,33 @@ export function CartaoTarefa({ tarefa, subtarefas, hoje, isSobreposto }: CartaoT
           </div>
         )}
       </div>
+      {menu && (
+        <MenuDeAcoes menu={menu}>
+          <ConteudoMenuDeAcoes
+            aria-label={`Ações de ${tarefa.titulo}`}
+            className="w-auto"
+            onCloseAutoFocus={(evento) => {
+              if (isHorarioAberto || isAvisosAberto) evento.preventDefault()
+            }}
+          >
+            <DropdownMenuItem onSelect={handleConcluir}>
+              <Check /> Concluir
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void navegar(destino)}>
+              <CalendarDays /> Abrir o dia
+            </DropdownMenuItem>
+            {tarefa.horario && (
+              <DropdownMenuItem onSelect={() => setIsHorarioAberto(true)}>
+                <Clock /> Alterar horário…
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem onSelect={() => setIsAvisosAberto(true)}>
+              <Bell /> Notificar
+            </DropdownMenuItem>
+            <ItensDeNotaDoMenu vinculo={vinculo} />
+          </ConteudoMenuDeAcoes>
+        </MenuDeAcoes>
+      )}
     </div>
   )
 }

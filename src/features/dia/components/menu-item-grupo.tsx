@@ -1,3 +1,5 @@
+import { ConteudoMenuDeAcoes, GatilhoMenuDeAcoes, MenuDeAcoes } from '@/components/menu-de-acoes'
+import { type EstadoMenuDeAcoes } from '@/hooks/use-menu-de-acoes'
 import { useRef, useState } from 'react'
 import {
   Archive,
@@ -32,14 +34,11 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useGruposDoDia } from '@/features/dia/hooks/contexto-extras'
 import type { DataLocal, GroupItem } from '@/db/types'
@@ -54,6 +53,7 @@ import { avisoNotasAvulsas, vinculoDoItem } from '@/lib/notas'
 import { useAcoesGrupo } from '@/features/dia/hooks/use-acoes-grupo'
 
 interface MenuItemGrupoProps {
+  menu: EstadoMenuDeAcoes
   item: GroupItem
   /** Dia do card em que o item está. */
   data: DataLocal
@@ -74,6 +74,7 @@ interface MenuItemGrupoProps {
  * como transferido); tirar do grupo o torna tarefa solta.
  */
 export function MenuItemGrupo({
+  menu,
   item,
   data,
   hoje,
@@ -109,8 +110,8 @@ export function MenuItemGrupo({
 
   return (
     <>
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
+      <MenuDeAcoes menu={menu}>
+        <GatilhoMenuDeAcoes asChild>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -122,8 +123,8 @@ export function MenuItemGrupo({
           >
             <MoreHorizontal />
           </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
+        </GatilhoMenuDeAcoes>
+        <ConteudoMenuDeAcoes
           align="end"
           collisionPadding={8}
           // Botão pequeno: o menu tem largura própria, não a do botão.
@@ -236,8 +237,8 @@ export function MenuItemGrupo({
             <Trash2 /> Excluir
           </DropdownMenuItem>
           <RodapeTempoDoMenu alvo={{ tipo: 'item', id: item.id, cadeiaId: item.cadeiaId }} />
-        </DropdownMenuContent>
-      </DropdownMenu>
+        </ConteudoMenuDeAcoes>
+      </MenuDeAcoes>
 
       <DialogoEscolherDia
         isAberto={isEscolhendoDia}

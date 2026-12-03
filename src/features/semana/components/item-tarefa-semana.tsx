@@ -1,6 +1,7 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { cn } from 'cn'
+import { useMenuDeAcoes } from '@/hooks/use-menu-de-acoes'
 import type { DataLocal, Subtask, Task } from '@/db/types'
 import { alvoDePrioridade } from '@/hooks/use-atalho-prioridade'
 import { isCampoDeTexto } from '@/lib/teclado'
@@ -14,6 +15,7 @@ interface ItemTarefaSemanaProps {
 
 /** Cartão arrastável: pelo ponteiro em qualquer ponto, ou focando e apertando espaço. */
 export function ItemTarefaSemana({ tarefa, subtarefas, hoje }: ItemTarefaSemanaProps) {
+  const menu = useMenuDeAcoes()
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: tarefa.id,
   })
@@ -25,6 +27,7 @@ export function ItemTarefaSemana({ tarefa, subtarefas, hoje }: ItemTarefaSemanaP
       style={{ transform: CSS.Translate.toString(transform), transition }}
       {...attributes}
       {...listeners}
+      {...menu.alvo}
       {...alvoDePrioridade('tarefa', tarefa.id, tarefa.status === 'pendente')}
       // As subetapas abertas ficam dentro do cartão: o ponteiro nelas e o espaço num campo de
       // texto não podem arrastar a tarefa.
@@ -34,7 +37,9 @@ export function ItemTarefaSemana({ tarefa, subtarefas, hoje }: ItemTarefaSemanaP
         if (!isSubetapa) listeners?.onPointerDown?.(evento)
       }}
       onKeyDown={(evento) => {
-        if (!isCampoDeTexto(evento.target)) listeners?.onKeyDown?.(evento)
+        menu.alvo.onKeyDown(evento)
+        if (!evento.defaultPrevented && !isCampoDeTexto(evento.target))
+          listeners?.onKeyDown?.(evento)
       }}
       // Mantém o papel de item de lista: um "botão" não pode conter a caixa e o link.
       role={undefined}
@@ -45,7 +50,7 @@ export function ItemTarefaSemana({ tarefa, subtarefas, hoje }: ItemTarefaSemanaP
         isDragging && 'opacity-30',
       )}
     >
-      <CartaoTarefa tarefa={tarefa} subtarefas={subtarefas} hoje={hoje} />
+      <CartaoTarefa tarefa={tarefa} subtarefas={subtarefas} hoje={hoje} menu={menu} />
     </li>
   )
 }

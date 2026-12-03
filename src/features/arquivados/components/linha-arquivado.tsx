@@ -1,3 +1,5 @@
+import { ConteudoMenuDeAcoes, GatilhoMenuDeAcoes, MenuDeAcoes } from '@/components/menu-de-acoes'
+import { useMenuDeAcoes } from '@/hooks/use-menu-de-acoes'
 import { ChevronDown, MoreHorizontal, Trash2, Undo2 } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
@@ -49,12 +51,14 @@ export function LinhaArquivado({
   onSelecionar,
   acoes,
 }: LinhaArquivadoProps) {
+  const menu = useMenuDeAcoes()
   const corDeTraco = useCorDeTraco()
   const Icone = ICONES_DOS_TIPOS[item.tipo]
   const isComDia = precisaDeDia(item)
 
   return (
     <li
+      {...menu.alvo}
       data-tipo={item.tipo}
       className={cn(
         'group/linha flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-accent/40 focus-within:bg-accent/40 motion-reduce:transition-none',
@@ -139,8 +143,8 @@ export function LinhaArquivado({
         </div>
       </div>
 
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
+      <MenuDeAcoes menu={menu}>
+        <GatilhoMenuDeAcoes asChild>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -149,8 +153,8 @@ export function LinhaArquivado({
           >
             <MoreHorizontal />
           </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" collisionPadding={8} className="w-auto min-w-52">
+        </GatilhoMenuDeAcoes>
+        <ConteudoMenuDeAcoes align="end" collisionPadding={8} className="w-auto min-w-52">
           {isComDia ? (
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>
@@ -172,8 +176,8 @@ export function LinhaArquivado({
           <DropdownMenuItem variant="destructive" onSelect={() => acoes.onExcluir([item])}>
             <Trash2 /> Excluir permanentemente…
           </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+        </ConteudoMenuDeAcoes>
+      </MenuDeAcoes>
     </li>
   )
 }
