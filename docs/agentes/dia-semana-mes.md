@@ -5,6 +5,7 @@
 - Reordenar: `gravarNovaPosicao` (`db/repositories/ordenacao.ts`) na escrita e `ListaOrdenavel` (`src/components/`) na UI; reuse, não duplique
 - Semana começa na segunda (`PRIMEIRO_DIA_DA_SEMANA` em `src/lib/semana.ts`); colunas do quadro em `src/lib/quadro.ts`
 - Grade de mês/ano e resumo por dia em `src/lib/calendario.ts`; período via `useTarefasDoPeriodo`
+- Semana e Mês compartilham `BarraFiltrosCalendario` e as regras de `lib/filtros-do-calendario.ts`. O filtro usa o ID da série e combina com a busca por título, sem distinguir maiúsculas e acentos. A busca por item mostra o card inteiro e a Semana o abre durante a busca. No Mês, os dias vizinhos ficam fora dos resultados. A reordenação na Semana usa a ordem completa, inclusive os registros ocultos pelos filtros.
 - Arrastar no mês: `useDraggable` + teclado próprio (`coordenadasDaGrade`: lados ±1 dia, cima/baixo ±7)
 - Menu de contexto no Mês usa `MenuTarefa` nos chips pendentes, com os grupos da data do chip. O Ano abre `NovaTarefa` e `EscolhaDoDia` sobre a grade, a partir da `DataLocal` da célula. [Cobertura e integração](menu-de-contexto.md)
 - Item arrastável com clique: use `div` com `attributes` (num `<button>`, soltar o espaço dispara clique)

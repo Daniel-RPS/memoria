@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Link, Navigate, useParams } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -9,6 +10,8 @@ import { useTarefasDoPeriodo } from '@/hooks/use-tarefas-do-periodo'
 import { inicioDoMes, isMesmoMes, nomeDoMes, semanasDoMes, somarMeses } from '@/lib/calendario'
 import { isDataLocalValida } from '@/lib/datas'
 import { GradeMes } from '@/features/mes/components/grade-mes'
+import { BarraFiltrosCalendario } from '@/components/barra-filtros-calendario'
+import { FILTROS_VAZIOS, filtrarCalendario, seriesDosGrupos } from '@/lib/filtros-do-calendario'
 
 export function MesPage() {
   const { data } = useParams()
@@ -26,6 +29,13 @@ function Mes({ inicio, hoje }: { inicio: string; hoje: string }) {
   const { tarefas, isCarregando } = useTarefasDoPeriodo(primeiro, ultimo)
   const { grupos, isCarregando: isCarregandoGrupos } = useGruposDoPeriodo(primeiro, ultimo)
   const { categorias } = useCategorias()
+  const [filtros, setFiltros] = useState(FILTROS_VAZIOS)
+  const filtro = filtrarCalendario(filtros)
+  const gruposDoMes = grupos.filter(({ card }) => isMesmoMes(card.data, inicio))
+  const gruposVisiveis = filtro.isAtivo ? gruposDoMes.filter(filtro.grupo) : grupos
+  const tarefasVisiveis = filtro.isAtivo
+    ? tarefas.filter((tarefa) => isMesmoMes(tarefa.data, inicio) && filtro.tarefa(tarefa))
+    : tarefas
   const isEsteMes = isMesmoMes(inicio, hoje)
   const [nome, ano] = nomeDoMes(inicio).split(' de ')
 
@@ -71,15 +81,29 @@ function Mes({ inicio, hoje }: { inicio: string; hoje: string }) {
             </Button>
           </nav>
         </header>
+        <BarraFiltrosCalendario
+          filtros={filtros}
+          series={seriesDosGrupos(gruposDoMes)}
+          onAlterar={setFiltros}
+        />
 
         {!isCarregando && !isCarregandoGrupos && (
-          <GradeMes
-            inicioDoMes={inicio}
-            semanas={semanas}
-            tarefas={tarefas}
-            grupos={grupos}
-            hoje={hoje}
-          />
+          <>
+            {filtro.isAtivo && tarefasVisiveis.length === 0 && gruposVisiveis.length === 0 && (
+              <p role="status" className="mt-3 text-sm text-grafite">
+                Nenhum resultado neste mês.
+              </p>
+            )}
+            <GradeMes
+              inicioDoMes={inicio}
+              semanas={semanas}
+              tarefas={tarefasVisiveis}
+              grupos={gruposVisiveis}
+              gruposParaAcoes={grupos}
+              isFiltrado={filtro.isAtivo}
+              hoje={hoje}
+            />
+          </>
         )}
       </div>
     </ContextoCategorias.Provider>

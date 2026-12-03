@@ -18,6 +18,7 @@ Legenda: ✅ pronto · 🔜 planejado
 
 - ✅ Clique com o botão direito ou use **Shift+F10** para abrir as ações de tarefas, grupos, subetapas, categorias, notas, procedimentos, avisos agendados, arquivados e sessões de tempo. Os três pontinhos continuam disponíveis onde já existiam. [Cobertura e comportamento](docs/agentes/menu-de-contexto.md)
 - ✅ No **Mês**, acesse o menu do Dia pelos chips de tarefas pendentes. No **Ano**, escolha **Criar tarefa** sobre um dia para abrir o formulário com a data preenchida.
+- ✅ Em **Semana** e **Mês**, pesquise por títulos de tarefas, grupos e itens ou selecione vários grupos no filtro do período aberto.
 
 ### Início
 

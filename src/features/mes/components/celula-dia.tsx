@@ -9,7 +9,11 @@ import type { DataLocal, Task } from '@/db/types'
 import { isMesmoMes } from '@/lib/calendario'
 import { deDataLocal } from '@/lib/datas'
 import { pendentesDo, type GrupoDoDia } from '@/lib/grupos'
-import { ChipGrupoArrastavel, ChipTarefaArrastavel } from '@/features/mes/components/chip-tarefa'
+import {
+  ChipGrupo,
+  ChipGrupoArrastavel,
+  ChipTarefaArrastavel,
+} from '@/features/mes/components/chip-tarefa'
 import type { GrupoParaEscolher } from '@/features/dia/hooks/contexto-extras'
 
 /** Prefixo do id da área de soltar de cada célula (o resto é a data). */
@@ -24,8 +28,9 @@ interface CelulaDiaProps {
   inicioDoMes: DataLocal
   pendentes: Task[]
   gruposParaEscolher: GrupoParaEscolher[]
-  /** Cards com itens pendentes: um chip cada. */
-  gruposComPendentes: GrupoDoDia[]
+  concluidasVisiveis: Task[]
+  gruposVisiveis: GrupoDoDia[]
+  isFiltrado: boolean
   /** Tarefas soltas e itens de grupo pendentes. */
   quantidadePendentes: number
   /** Tarefas soltas e itens de grupo feitos (transferidos não contam). */
@@ -46,7 +51,9 @@ export function CelulaDia({
   inicioDoMes,
   pendentes,
   gruposParaEscolher,
-  gruposComPendentes,
+  concluidasVisiveis,
+  gruposVisiveis,
+  isFiltrado,
   quantidadePendentes,
   quantidadeConcluidas,
 }: CelulaDiaProps) {
@@ -56,9 +63,9 @@ export function CelulaDia({
   const isForaDoMes = !isMesmoMes(data, inicioDoMes)
   const chips = [
     ...pendentes.map((tarefa) => ({ tipo: 'tarefa' as const, tarefa })),
-    ...gruposComPendentes.map((grupo) => ({ tipo: 'grupo' as const, grupo })),
+    ...gruposVisiveis.map((grupo) => ({ tipo: 'grupo' as const, grupo })),
   ]
-  const escondidas = chips.length - MAXIMO_VISIVEL
+  const escondidas = isFiltrado ? 0 : chips.length - MAXIMO_VISIVEL
   const nomeCompleto = format(dia, "EEEE, d 'de' MMMM", { locale: ptBR })
 
   return (
@@ -85,25 +92,36 @@ export function CelulaDia({
         {isHoje && <CirculoHoje />}
       </Link>
       <div className="flex min-w-0 flex-col gap-0.5">
-        {chips
-          .slice(0, MAXIMO_VISIVEL)
-          .map((chip) =>
-            chip.tipo === 'tarefa' ? (
-              <ChipTarefaArrastavel
-                key={chip.tarefa.id}
-                tarefa={chip.tarefa}
-                hoje={hoje}
-                gruposDoDia={gruposParaEscolher}
-              />
-            ) : (
-              <ChipGrupoArrastavel
-                key={chip.grupo.card.id}
-                grupo={chip.grupo}
-                quantidade={pendentesDo(chip.grupo).length}
-                hoje={hoje}
-              />
-            ),
-          )}
+        {(isFiltrado ? chips : chips.slice(0, MAXIMO_VISIVEL)).map((chip) =>
+          chip.tipo === 'tarefa' ? (
+            <ChipTarefaArrastavel
+              key={chip.tarefa.id}
+              tarefa={chip.tarefa}
+              hoje={hoje}
+              gruposDoDia={gruposParaEscolher}
+            />
+          ) : pendentesDo(chip.grupo).length > 0 ? (
+            <ChipGrupoArrastavel
+              key={chip.grupo.card.id}
+              grupo={chip.grupo}
+              quantidade={pendentesDo(chip.grupo).length}
+              hoje={hoje}
+            />
+          ) : (
+            <Link key={chip.grupo.card.id} to={`/dia/${data}`} className="rounded-sm">
+              <ChipGrupo grupo={chip.grupo} quantidade={0} hoje={hoje} />
+            </Link>
+          ),
+        )}
+        {concluidasVisiveis.map((tarefa) => (
+          <Link
+            key={tarefa.id}
+            to={`/dia/${data}`}
+            className="truncate rounded-sm px-1.5 text-xs text-grafite line-through hover:text-tinta"
+          >
+            {tarefa.titulo}
+          </Link>
+        ))}
       </div>
       {(escondidas > 0 || quantidadeConcluidas > 0) && (
         <Link

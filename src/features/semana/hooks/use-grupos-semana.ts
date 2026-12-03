@@ -49,9 +49,18 @@ function lerEstadosSalvos(): Record<string, boolean> {
  * sem escolha, vale o padrão (aberto só hoje). A abertura automática ao soltar um item
  * num card recolhido vale só nesta visita e não é gravada.
  */
-export function useGruposSemana(cards: CardIdentificado[], hoje: DataLocal): GruposSemanaContexto {
+export function useGruposSemana(
+  cards: CardIdentificado[],
+  hoje: DataLocal,
+  busca = '',
+): GruposSemanaContexto {
   const [salvos, setSalvos] = useState<Record<string, boolean>>(lerEstadosSalvos)
   const [automaticos, setAutomaticos] = useState<Record<string, boolean>>({})
+  const [estadoDaBusca, setEstadoDaBusca] = useState({
+    busca,
+    abertos: {} as Record<string, boolean>,
+  })
+  if (estadoDaBusca.busca !== busca) setEstadoDaBusca({ busca, abertos: {} })
   const cardsExistentes = useLiveQuery(() => listarSeriesEDatasDosCards(), [])
 
   // Grava só as escolhas de cards que ainda existem (os apagados são esquecidos).
@@ -62,11 +71,16 @@ export function useGruposSemana(cards: CardIdentificado[], hoje: DataLocal): Gru
 
   const isAberto = (serieId: string, data: DataLocal) => {
     const chave = chaveCardSemana(serieId, data)
+    if (busca) return estadoDaBusca.abertos[chave] ?? true
     return automaticos[chave] ?? resolveGroupExpanded(salvos[chave], data, hoje)
   }
 
   /** Grava a escolha do usuário e descarta a abertura automática desses cards. */
   function gravarEscolha(novos: Record<string, boolean>) {
+    if (busca) {
+      setEstadoDaBusca((estado) => ({ busca, abertos: { ...estado.abertos, ...novos } }))
+      return
+    }
     setSalvos((atuais) => ({ ...atuais, ...novos }))
     setAutomaticos((atuais) => {
       const restantes = { ...atuais }
@@ -80,6 +94,10 @@ export function useGruposSemana(cards: CardIdentificado[], hoje: DataLocal): Gru
   }
 
   const handleAbrir = (serieId: string, data: DataLocal) => {
+    if (busca) {
+      gravarEscolha({ [chaveCardSemana(serieId, data)]: true })
+      return
+    }
     setAutomaticos((atuais) => ({ ...atuais, [chaveCardSemana(serieId, data)]: true }))
   }
 

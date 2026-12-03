@@ -30,7 +30,8 @@ interface ColunaDiaProps {
   ids: string[]
   tarefaPorId: Map<string, Task>
   grupoPorId: Map<string, GrupoDoDia>
-  quantidadeConcluidas: number
+  concluidas: Task[]
+  isFiltrado: boolean
   subtarefasPorTarefa: Map<string, Subtask[]>
 }
 
@@ -41,7 +42,8 @@ export function ColunaDia({
   ids,
   tarefaPorId,
   grupoPorId,
-  quantidadeConcluidas,
+  concluidas,
+  isFiltrado,
   subtarefasPorTarefa,
 }: ColunaDiaProps) {
   const { setNodeRef, isOver } = useDroppable({ id: `${PREFIXO_COLUNA}${data}` })
@@ -125,12 +127,22 @@ export function ColunaDia({
           onCriar={(dados) => criarGrupo({ ...dados, data })}
         />
       </div>
-      {quantidadeConcluidas > 0 && (
+      {isFiltrado &&
+        concluidas.map((tarefa) => (
+          <Link
+            key={tarefa.id}
+            to={`/dia/${data}`}
+            className="px-2.5 pb-1 text-sm text-grafite line-through hover:text-tinta focus-visible:outline-2 focus-visible:outline-caneta"
+          >
+            {tarefa.titulo}
+          </Link>
+        ))}
+      {!isFiltrado && concluidas.length > 0 && (
         <Link
           to={`/dia/${data}`}
           className="px-2.5 pb-3 text-sm text-grafite hover:text-tinta focus-visible:outline-2 focus-visible:outline-caneta"
         >
-          {quantidadeConcluidas === 1 ? '1 concluída' : `${quantidadeConcluidas} concluídas`}
+          {concluidas.length === 1 ? '1 concluída' : `${concluidas.length} concluídas`}
         </Link>
       )}
     </section>

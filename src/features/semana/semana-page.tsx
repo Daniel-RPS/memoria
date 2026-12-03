@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { format } from 'date-fns'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Link, Navigate, useParams } from 'react-router'
@@ -18,9 +18,16 @@ import { inicioDaSemana, intervaloDaSemana } from '@/lib/semana'
 import { ContextoSubetapas } from '@/hooks/contexto-subetapas'
 import { BarraSelecao } from '@/features/dia/components/barra-selecao'
 import { ContextoSelecao, useSelecao } from '@/features/dia/hooks/use-selecao'
-import { pendentesDo } from '@/lib/grupos'
+import { idDaEntrada, pendentesDo } from '@/lib/grupos'
 import { QuadroSemana } from '@/features/semana/components/quadro-semana'
 import { useTarefasDaSemana } from '@/features/semana/hooks/use-tarefas-da-semana'
+import { BarraFiltrosCalendario } from '@/components/barra-filtros-calendario'
+import {
+  FILTROS_VAZIOS,
+  filtrarCalendario,
+  seriesDosGrupos,
+  type FiltrosDoCalendario,
+} from '@/lib/filtros-do-calendario'
 
 const DIAS_NA_SEMANA = 7
 /** Chave antiga dos cards recolhidos da Semana (legado); hoje o estado é por card em `use-grupos-semana`. */
@@ -41,28 +48,47 @@ export function SemanaPage() {
 function Semana({ inicio, hoje }: { inicio: string; hoje: string }) {
   const { categorias } = useCategorias()
   const { semana, subtarefasPorTarefa, isCarregando } = useTarefasDaSemana(inicio)
+  const [filtros, setFiltros] = useState(FILTROS_VAZIOS)
+  const filtro = filtrarCalendario(filtros)
+  const semanaVisivel = filtro.isAtivo
+    ? semana.map((dia) => ({
+        ...dia,
+        entradas: dia.entradas.filter((entrada) =>
+          entrada.tipo === 'grupo' ? filtro.grupo(entrada.grupo) : filtro.tarefa(entrada.tarefa),
+        ),
+        concluidas: dia.concluidas.filter(filtro.tarefa),
+      }))
+    : semana
+  const idsVisiveis = filtro.isAtivo
+    ? new Set(semanaVisivel.flatMap((dia) => dia.entradas.map(idDaEntrada)))
+    : undefined
+  const series = seriesDosGrupos(
+    semana.flatMap((dia) =>
+      dia.entradas.flatMap((entrada) => (entrada.tipo === 'grupo' ? [entrada.grupo] : [])),
+    ),
+  )
   const isEstaSemana = inicio === inicioDaSemana(hoje)
-  const cardsDosGrupos: CardIdentificado[] = semana.flatMap((dia) =>
+  const cardsDosGrupos: CardIdentificado[] = semanaVisivel.flatMap((dia) =>
     dia.entradas.flatMap((entrada) =>
       entrada.tipo === 'grupo'
         ? [{ serieId: entrada.grupo.serie.id, data: entrada.grupo.card.data }]
         : [],
     ),
   )
-  const gruposSemana = useGruposSemana(cardsDosGrupos, hoje)
+  const gruposSemana = useGruposSemana(cardsDosGrupos, hoje, filtro.isBuscando ? filtros.busca : '')
   const rotaAnterior = `/semana/${somarDias(inicio, -DIAS_NA_SEMANA)}`
   const rotaProxima = `/semana/${somarDias(inicio, DIAS_NA_SEMANA)}`
   // Selecionar na Semana: o mesmo estado e a mesma barra do Dia (tarefas soltas e itens).
   const selecao = useSelecao()
-  const idsDeTarefas = semana.flatMap((dia) =>
+  const idsDeTarefas = semanaVisivel.flatMap((dia) =>
     dia.entradas.flatMap((entrada) => (entrada.tipo === 'tarefa' ? [entrada.tarefa.id] : [])),
   )
-  const idsDeItens = semana.flatMap((dia) =>
+  const idsDeItens = semanaVisivel.flatMap((dia) =>
     dia.entradas.flatMap((entrada) =>
       entrada.tipo === 'grupo' ? pendentesDo(entrada.grupo).map((item) => item.id) : [],
     ),
   )
-  const diaDeHoje = semana.find((dia) => dia.data === hoje)
+  const diaDeHoje = semanaVisivel.find((dia) => dia.data === hoje)
   const idsDeHoje = diaDeHoje
     ? diaDeHoje.entradas.flatMap((entrada) =>
         entrada.tipo === 'tarefa'
@@ -70,6 +96,11 @@ function Semana({ inicio, hoje }: { inicio: string; hoje: string }) {
           : pendentesDo(entrada.grupo).map((item) => item.id),
       )
     : []
+
+  function handleAlterarFiltros(novos: FiltrosDoCalendario) {
+    selecao.encerrar()
+    setFiltros(novos)
+  }
 
   return (
     <ContextoCategorias.Provider value={categorias}>
@@ -116,6 +147,20 @@ function Semana({ inicio, hoje }: { inicio: string; hoje: string }) {
                     </Button>
                   </nav>
                 </div>
+                <BarraFiltrosCalendario
+                  filtros={filtros}
+                  series={series}
+                  onAlterar={handleAlterarFiltros}
+                />
+                {!isCarregando &&
+                  filtro.isAtivo &&
+                  semanaVisivel.every(
+                    (dia) => dia.entradas.length === 0 && dia.concluidas.length === 0,
+                  ) && (
+                    <p role="status" className="mt-3 text-sm text-grafite">
+                      Nenhum resultado nesta semana.
+                    </p>
+                  )}
                 {cardsDosGrupos.length > 0 && (
                   <AcoesDasSecoes
                     className="mt-2"
@@ -131,6 +176,8 @@ function Semana({ inicio, hoje }: { inicio: string; hoje: string }) {
                 <QuadroSemana
                   key={inicio}
                   semana={semana}
+                  semanaVisivel={semanaVisivel}
+                  idsVisiveis={idsVisiveis}
                   subtarefasPorTarefa={subtarefasPorTarefa}
                   hoje={hoje}
                 />

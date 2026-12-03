@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { listarGruposEntre } from '@/db/repositories/group-repository'
 import { listarSubtarefas } from '@/db/repositories/subtask-repository'
 import { listarTarefasEntre } from '@/db/repositories/task-repository'
-import type { DataLocal } from '@/db/types'
+import type { DataLocal, Task } from '@/db/types'
 import { intercalarNoDia, montarGrupos, type EntradaDoDia } from '@/lib/grupos'
 import { diasDaSemana } from '@/lib/semana'
 import { agruparSubtarefas, separarDoDia } from '@/lib/tarefas'
@@ -13,7 +13,7 @@ export interface DiaDaSemana {
   /** Tarefas soltas pendentes e cards (encerrados também), na ordem do dia. */
   entradas: EntradaDoDia[]
   /** Tarefas soltas concluídas no dia. */
-  quantidadeConcluidas: number
+  concluidas: Task[]
 }
 
 /** Os 7 dias da semana com tarefas soltas, cards e subtarefas, atualizados sozinhos. */
@@ -46,7 +46,7 @@ export function useTarefasDaSemana(inicio: DataLocal) {
           soltas.pendentes,
           grupos.filter((grupo) => grupo.card.data === data),
         ),
-        quantidadeConcluidas: soltas.concluidas.length,
+        concluidas: soltas.concluidas,
       }
     })
     return {

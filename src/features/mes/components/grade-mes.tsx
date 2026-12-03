@@ -30,6 +30,8 @@ interface GradeMesProps {
   tarefas: Task[]
   /** Cards do período: aparecem como um chip ("Casa · 2") e contam os itens no dia. */
   grupos: GrupoDoDia[]
+  gruposParaAcoes: GrupoDoDia[]
+  isFiltrado: boolean
   hoje: DataLocal
 }
 
@@ -76,7 +78,15 @@ const instrucoesLeitorDeTela = {
  * Grade do mês; arrastar uma tarefa para outra célula muda o dia dela. Arrastar o chip de um
  * card copia os itens pendentes para o card da mesma série naquele dia.
  */
-export function GradeMes({ inicioDoMes, semanas, tarefas, grupos, hoje }: GradeMesProps) {
+export function GradeMes({
+  inicioDoMes,
+  semanas,
+  tarefas,
+  grupos,
+  gruposParaAcoes,
+  isFiltrado,
+  hoje,
+}: GradeMesProps) {
   const { mover } = useMoverTarefas()
   const [ativa, setAtiva] = useState<Task | null>(null)
   const [grupoAtivo, setGrupoAtivo] = useState<GrupoDoDia | null>(null)
@@ -154,11 +164,12 @@ export function GradeMes({ inicioDoMes, semanas, tarefas, grupos, hoje }: GradeM
                 hoje={hoje}
                 inicioDoMes={inicioDoMes}
                 pendentes={pendentes}
-                gruposParaEscolher={gruposDoDia.map(({ card, serie }) => ({
-                  id: card.id,
-                  titulo: serie.titulo,
-                }))}
-                gruposComPendentes={gruposDoDia.filter(podeCopiarGrupo)}
+                concluidasVisiveis={isFiltrado ? concluidas : []}
+                gruposParaEscolher={gruposParaAcoes
+                  .filter(({ card }) => card.data === data)
+                  .map(({ card, serie }) => ({ id: card.id, titulo: serie.titulo }))}
+                gruposVisiveis={isFiltrado ? gruposDoDia : gruposDoDia.filter(podeCopiarGrupo)}
+                isFiltrado={isFiltrado}
                 quantidadePendentes={
                   pendentes.length +
                   progressos.reduce((total, progresso) => total + progresso.pendentes, 0)

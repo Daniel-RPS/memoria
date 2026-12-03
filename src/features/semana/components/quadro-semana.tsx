@@ -48,6 +48,8 @@ import type { DiaDaSemana } from '@/features/semana/hooks/use-tarefas-da-semana'
 
 interface QuadroSemanaProps {
   semana: DiaDaSemana[]
+  semanaVisivel: DiaDaSemana[]
+  idsVisiveis: Set<string> | undefined
   subtarefasPorTarefa: Map<string, Subtask[]>
   hoje: DataLocal
 }
@@ -93,7 +95,13 @@ function colunasDe(semana: DiaDaSemana[]): Colunas {
  * fica onde está e os itens pendentes vão juntos para o card da mesma série no destino (ou
  * voltam ao card de onde vieram). Um item arrastado pela alça vai sozinho (ou, solto no próprio card, muda de posição).
  */
-export function QuadroSemana({ semana, subtarefasPorTarefa, hoje }: QuadroSemanaProps) {
+export function QuadroSemana({
+  semana,
+  semanaVisivel,
+  idsVisiveis,
+  subtarefasPorTarefa,
+  hoje,
+}: QuadroSemanaProps) {
   const { mover } = useMoverTarefas()
   useAtalhoPrioridade()
   const gruposSemana = useContext(ContextoGruposSemana)
@@ -380,15 +388,21 @@ export function QuadroSemana({ semana, subtarefasPorTarefa, hoje }: QuadroSemana
       >
         {/* Cada dia tem ao menos ~260px: sem espaço, a semana rola para o lado. */}
         <div className="grid grid-cols-1 md:grid-cols-[repeat(7,minmax(16.25rem,1fr))]">
-          {semana.map((dia) => (
+          {semanaVisivel.map((dia) => (
             <ColunaDia
               key={dia.data}
               data={dia.data}
               hoje={hoje}
-              ids={colunas[dia.data]}
+              // Só os alvos visíveis entram no DOM. A gravação usa as colunas completas.
+              ids={
+                idsVisiveis
+                  ? colunas[dia.data].filter((id) => idsVisiveis.has(id))
+                  : colunas[dia.data]
+              }
               tarefaPorId={tarefaPorId}
               grupoPorId={grupoPorId}
-              quantidadeConcluidas={dia.quantidadeConcluidas}
+              concluidas={dia.concluidas}
+              isFiltrado={idsVisiveis !== undefined}
               subtarefasPorTarefa={subtarefasPorTarefa}
             />
           ))}

@@ -9,6 +9,7 @@ import {
   definirConclusaoItem,
 } from '@/db/repositories/group-repository'
 import { criarCategoria } from '@/db/repositories/category-repository'
+import { criarTarefa } from '@/db/repositories/task-repository'
 import { hoje, somarDias } from '@/lib/datas'
 import { inicioDaSemana } from '@/lib/semana'
 import { renderizarApp } from '@/test/renderizar-app'
@@ -24,6 +25,43 @@ describe('Grupos nas visões de semana, mês e ano', () => {
     await Promise.all(db.tables.map((tabela) => tabela.clear()))
     localStorage.clear()
   })
+
+  it.each(['semana', 'mes'])(
+    '%s: combina a busca por item com vários grupos selecionados',
+    async (visao) => {
+      const usuario = userEvent.setup()
+      const data = '2026-10-14'
+      const casa = await criarGrupo({ titulo: 'Casa', data })
+      const trabalho = await criarGrupo({ titulo: 'Trabalho', data })
+      await criarItem(casa.id, 'Revisar orçamento')
+      await criarItem(trabalho.id, 'Enviar relatório')
+      await criarTarefa({ titulo: 'Orçamento avulso', data })
+      renderizarApp(`/${visao}/${data}`)
+
+      expect(await screen.findByText('Orçamento avulso')).toBeInTheDocument()
+      const barra = within(screen.getByRole('group', { name: 'Filtros do calendário' }))
+      await usuario.click(barra.getByRole('button', { name: 'Grupos' }))
+      const grupoCasa = await screen.findByRole('checkbox', { name: 'Casa' })
+      await usuario.click(grupoCasa)
+      await usuario.click(screen.getByRole('checkbox', { name: 'Trabalho' }))
+      await usuario.keyboard('{Escape}')
+      expect(barra.getByRole('button', { name: 'Grupos (2)' })).toBeInTheDocument()
+      expect(screen.queryByText('Orçamento avulso')).not.toBeInTheDocument()
+
+      const busca = barra.getByRole('searchbox', { name: 'Pesquisar no período' })
+      await usuario.type(busca, 'ORCAMENTO')
+      expect(screen.getByText('Casa')).toBeInTheDocument()
+      expect(screen.queryByText('Trabalho')).not.toBeInTheDocument()
+      if (visao === 'semana') expect(screen.getByText('Revisar orçamento')).toBeVisible()
+
+      await usuario.clear(busca)
+      await usuario.type(busca, 'sem correspondência')
+      expect(screen.getByText(/^Nenhum resultado/)).toHaveAttribute('role', 'status')
+      await usuario.click(barra.getByRole('button', { name: 'Limpar filtros' }))
+      expect(screen.getByText('Orçamento avulso')).toBeInTheDocument()
+      expect(screen.getByText('Trabalho')).toBeInTheDocument()
+    },
+  )
 
   it('semana: card compacto arrastável pelo cabeçalho, com "Novo grupo" na coluna', async () => {
     const card = await criarGrupo({ titulo: 'Casa', data: HOJE })
