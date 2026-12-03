@@ -204,6 +204,22 @@ export async function editarEmailNoCofre(
   )
 }
 
+export async function editarSenhaNoCofre(
+  chave: CryptoKey,
+  id: string,
+  senha: string,
+): Promise<void> {
+  if (!senha.trim()) {
+    throw new ErroDeValidacao('Digite a nova senha.')
+  }
+  const meta = await exigirChaveAtual(chave)
+  const senhaCifrada = await cifrarTexto(chave, senha)
+  await gravarNoCofre(meta, async () => {
+    const alterados = await db.vaultEntries.update(id, { senhaCifrada, atualizadoEm: agora() })
+    if (!alterados) throw new ErroDeValidacao('Esta entrada foi removida do cofre.')
+  })
+}
+
 export async function decifrarSenhaDoCofre(
   chave: CryptoKey,
   entrada: Pick<EntradaDoCofre, 'senhaCifrada'>,

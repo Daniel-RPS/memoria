@@ -2,6 +2,7 @@ import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db/database'
+import { criarEntradaNoCofre, inicializarCofre } from '@/db/repositories/cofre-repository'
 import { abrirMenuDaBarra } from '@/test/menu-da-barra'
 import { renderizarApp } from '@/test/renderizar-app'
 
@@ -127,5 +128,64 @@ describe('tela Cofre', () => {
     await usuario.click(screen.getByRole('button', { name: 'Excluir senha de GitHub' }))
     await usuario.click(screen.getByRole('button', { name: 'Confirmar' }))
     expect(await screen.findByText(/Nenhuma senha guardada ainda/)).toBeInTheDocument()
+  })
+
+  it('edita a senha guardada com confirmação e preserva o título e o email', async () => {
+    const usuario = userEvent.setup()
+    const escreverClipboard = vi
+      .spyOn(navigator.clipboard, 'writeText')
+      .mockResolvedValue(undefined)
+    const chave = await inicializarCofre('mestra-segura')
+    const original = await criarEntradaNoCofre(chave, {
+      origem: 'GitHub',
+      email: 'pessoa@example.com',
+      senha: 'senha-antiga',
+    })
+    renderizarApp('/cofre')
+
+    await usuario.click(await screen.findByRole('button', { name: 'GitHub' }))
+    await usuario.click(screen.getByRole('button', { name: 'Mostrar senha' }))
+    expect(await screen.findByText('senha-antiga')).toBeInTheDocument()
+
+    const editar = () =>
+      usuario.click(screen.getByRole('button', { name: 'Editar senha de GitHub' }))
+    await editar()
+    const campo = screen.getByLabelText('Nova senha')
+    expect(campo).toHaveAttribute('type', 'password')
+    expect(campo).toHaveValue('')
+    expect(screen.queryByText('senha-antiga')).not.toBeInTheDocument()
+
+    await usuario.type(campo, '   ')
+    await usuario.click(screen.getByRole('button', { name: 'Salvar senha' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Digite a nova senha.')
+    await usuario.clear(campo)
+    await usuario.type(campo, 'descartar')
+    await usuario.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(await db.vaultEntries.get(original.id)).toEqual(original)
+
+    await editar()
+    const novaSenha = ' senha-nova! '
+    await usuario.type(screen.getByLabelText('Nova senha'), novaSenha)
+    await usuario.click(screen.getByRole('button', { name: 'Salvar senha' }))
+    expect(await screen.findByText('Senha atualizada no cofre')).toBeInTheDocument()
+    expect(screen.getByTestId('valor-senha')).toHaveTextContent('••••••••••••')
+
+    const atual = await db.vaultEntries.get(original.id)
+    expect(await db.vaultEntries.count()).toBe(1)
+    expect(atual).toMatchObject({
+      origemCifrada: original.origemCifrada,
+      emailCifrado: original.emailCifrado,
+      criadoEm: original.criadoEm,
+    })
+    expect(atual?.senhaCifrada).not.toEqual(original.senhaCifrada)
+    expect(JSON.stringify(atual)).not.toContain(novaSenha)
+
+    cleanup()
+    renderizarApp('/cofre')
+    await usuario.click(await screen.findByRole('button', { name: 'GitHub' }))
+    expect(screen.getByText('pessoa@example.com')).toBeInTheDocument()
+    await usuario.click(screen.getByRole('button', { name: 'Copiar Senha' }))
+    expect(await screen.findByRole('button', { name: 'Copiada' })).toBeInTheDocument()
+    expect(escreverClipboard).toHaveBeenCalledWith(novaSenha)
   })
 })

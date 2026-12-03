@@ -86,3 +86,4 @@ Fases 1 a 8 concluídas: app completo para o uso planejado. Mudanças agora são
   Aviso de sessão longa segue um por tarefa e "Ajustar…" fecha todas as sessões abertas; sem mudança no banco.
 - Ajuste 03/12/2026: no modo **Cartões** do Dia, o contador de subetapas ("14/18 ›") abre um **popup** com a tarefa e todas as subetapas; o cartão fica sempre compacto.
   Lista, Colunas e Semana continuam expandindo na linha; sem mudança no banco. E2E em `e2e/popup-subetapas.spec.ts`.
+- Ajuste 03/12/2026: o lápis na linha Senha de cada cartão do Cofre permite salvar uma nova senha, cifrada com a chave atual.
