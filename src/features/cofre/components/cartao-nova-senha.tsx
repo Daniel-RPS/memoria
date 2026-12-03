@@ -1,23 +1,27 @@
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { avisoDeEmail } from '@/domain/cofre'
 import { ErroDeValidacao } from '@/lib/erros'
 
 interface CartaoNovaSenhaProps {
-  onSalvar: (dados: { origem: string; senha: string }) => Promise<void>
+  onSalvar: (dados: { origem: string; email: string; senha: string }) => Promise<void>
   onCancelar: () => void
 }
 
 /**
  * Card de cadastro de nova senha, seguindo o molde visual de criação rápida:
- * origem em cima, divisor horizontal, senha e botão "Pronto" embaixo.
+ * origem em cima, divisor horizontal, email, senha e botão "Pronto" embaixo.
  */
 export function CartaoNovaSenha({ onSalvar, onCancelar }: CartaoNovaSenhaProps) {
   const [origem, setOrigem] = useState('')
+  const [email, setEmail] = useState('')
+  const [isEmailConferido, setIsEmailConferido] = useState(false)
   const [senha, setSenha] = useState('')
   const [isSenhaVisivel, setIsSenhaVisivel] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [isSalvando, setIsSalvando] = useState(false)
+  const avisoEmail = isEmailConferido ? avisoDeEmail(email) : null
 
   async function handleSubmit(evento: FormEvent) {
     evento.preventDefault()
@@ -29,8 +33,9 @@ export function CartaoNovaSenha({ onSalvar, onCancelar }: CartaoNovaSenhaProps) 
     setErro(null)
     setIsSalvando(true)
     try {
-      await onSalvar({ origem, senha })
+      await onSalvar({ origem, email, senha })
       setOrigem('')
+      setEmail('')
       setSenha('')
     } catch (falha) {
       setErro(
@@ -74,7 +79,24 @@ export function CartaoNovaSenha({ onSalvar, onCancelar }: CartaoNovaSenhaProps) 
       </div>
 
       <div className="border-t-2 border-tinta/70 px-4 pt-3.5 pb-4">
-        <div className="relative flex items-center">
+        <input
+          type="text"
+          inputMode="email"
+          aria-label="Email"
+          placeholder="Email (opcional)"
+          autoComplete="off"
+          value={email}
+          onChange={(evento) => setEmail(evento.target.value)}
+          onBlur={() => setIsEmailConferido(true)}
+          disabled={isSalvando}
+          className="w-full rounded-md bg-secondary/75 px-3 py-2 text-[0.9375rem] text-tinta placeholder:text-grafite outline-none focus-visible:ring-2 focus-visible:ring-caneta disabled:opacity-50"
+        />
+        {avisoEmail && (
+          <p role="status" className="mt-1.5 text-xs text-grafite">
+            {avisoEmail}
+          </p>
+        )}
+        <div className="relative mt-2.5 flex items-center">
           <input
             type={isSenhaVisivel ? 'text' : 'password'}
             aria-label="Senha"

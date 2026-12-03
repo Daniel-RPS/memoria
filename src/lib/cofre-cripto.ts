@@ -116,6 +116,18 @@ export async function criarConfiguracaoCofre(
   }
 }
 
+/** Se a chave abre o verificador desta configuração (ou seja, pertence a este cofre). */
+export async function isChaveDaConfiguracao(
+  chave: CryptoKey,
+  configuracao: Pick<ConfiguracaoInicialCofre, 'verificador'>,
+): Promise<boolean> {
+  try {
+    return (await decifrarTexto(chave, configuracao.verificador)) === TEXTO_VERIFICADOR
+  } catch {
+    return false
+  }
+}
+
 /** Tenta derivar a chave e validar contra o verificador salvo; retorna `null` se a senha mestra estiver incorreta. */
 export async function destravarComSenhaMestra(
   senhaMestra: string,
@@ -123,8 +135,7 @@ export async function destravarComSenhaMestra(
 ): Promise<CryptoKey | null> {
   try {
     const chave = await derivarChaveCofre(senhaMestra, configuracao.salt, configuracao.iteracoes)
-    const texto = await decifrarTexto(chave, configuracao.verificador)
-    return texto === TEXTO_VERIFICADOR ? chave : null
+    return (await isChaveDaConfiguracao(chave, configuracao)) ? chave : null
   } catch {
     return null
   }

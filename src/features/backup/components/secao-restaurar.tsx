@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button'
 import { exportarDados, importarDados, versaoDoBanco } from '@/db/repositories/backup-repository'
 import { useHoje } from '@/hooks/use-hoje'
 import {
+  avisoDoCofreAoRestaurar,
   lerBackup,
   nomeDoArquivo,
   quantidadesDoBackup,
@@ -45,6 +46,7 @@ export function SecaoRestaurar({ onBackupAntesDeSubstituir }: SecaoRestaurarProp
   const [erro, setErro] = useState<string | null>(null)
   const [isConfirmando, setIsConfirmando] = useState(false)
   const [isImportando, setIsImportando] = useState(false)
+  const avisoDoCofre = lido && atuais ? avisoDoCofreAoRestaurar(lido.backup, atuais) : null
   const resumoAtual = atuais ? resumirQuantidades(atuais) : []
 
   async function handleEscolher(evento: ChangeEvent<HTMLInputElement>) {
@@ -156,6 +158,7 @@ export function SecaoRestaurar({ onBackupAntesDeSubstituir }: SecaoRestaurarProp
             <AlertDialogDescription>
               Tudo o que existe agora neste navegador será trocado pelo conteúdo de {lido?.nome}. Se
               ainda não baixou um backup dos dados atuais, cancele e baixe antes.
+              {avisoDoCofre && ` ${avisoDoCofre}`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

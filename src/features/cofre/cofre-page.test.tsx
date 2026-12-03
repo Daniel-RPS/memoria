@@ -33,7 +33,9 @@ describe('tela Cofre', () => {
 
   it('cria senha mestra, impede formulário vazio ou duplicado, salva criptografado, revela, copia e persiste', async () => {
     const usuario = userEvent.setup()
-    const escreverClipboard = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
+    const escreverClipboard = vi
+      .spyOn(navigator.clipboard, 'writeText')
+      .mockResolvedValue(undefined)
     renderizarApp('/cofre')
 
     // Primeiro acesso: definir senha mestra
@@ -103,9 +105,11 @@ describe('tela Cofre', () => {
     expect(await screen.findByRole('button', { name: 'Copiada' })).toBeInTheDocument()
     expect(escreverClipboard).toHaveBeenCalledWith('ghp_segredo99')
 
-    // Simula fechamento/recarregamento da página: exige senha mestra e recupera os dados
+    // Recarregar a página não pede a senha; só "Bloquear" pede
     cleanup()
     renderizarApp('/cofre')
+    expect(await screen.findByRole('button', { name: 'GitHub' })).toBeInTheDocument()
+    await usuario.click(screen.getByRole('button', { name: 'Bloquear' }))
     expect(await screen.findByRole('heading', { name: 'Desbloquear cofre' })).toBeInTheDocument()
 
     await usuario.type(screen.getByLabelText('Senha mestra'), 'errada')

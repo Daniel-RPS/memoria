@@ -1,46 +1,21 @@
-import { createContext, useContext } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import {
-  listarEntradasDoCofre,
-  obterConfiguracaoCofre,
-  type EntradaDoCofre,
-} from '@/db/repositories/cofre-repository'
+import { listarEntradasDoCofre, obterEstadoDoCofre } from '@/db/repositories/cofre-repository'
 
-export interface ContextoCofreValor {
-  chaveMestra: CryptoKey | null
-  isDesbloqueado: boolean
-  desbloquear: (chave: CryptoKey) => void
-  bloquear: () => void
-}
-
-export const ContextoCofre = createContext<ContextoCofreValor | null>(null)
-
-export function useSessaoCofre() {
-  const contexto = useContext(ContextoCofre)
-  if (!contexto) {
-    throw new Error('useSessaoCofre deve ser usado dentro de ProvedorCofre.')
-  }
-  return contexto
-}
-
-/** Lê o estado de configuração do Cofre e, quando desbloqueado, suas entradas decifradas. */
+/**
+ * Estado do Cofre e, quando desbloqueado, suas entradas. A chave vem sempre do banco (guardada
+ * até "Bloquear"), então vale em todas as abas e nunca sobra chave de um cofre antigo.
+ */
 export function useCofre() {
-  const { chaveMestra, isDesbloqueado, desbloquear, bloquear } = useSessaoCofre()
-
-  const configuracao = useLiveQuery(async () => (await obterConfiguracaoCofre()) ?? null, [])
-  const entradas = useLiveQuery(async (): Promise<EntradaDoCofre[]> => {
-    if (!chaveMestra) return []
-    return listarEntradasDoCofre(chaveMestra)
-  }, [chaveMestra])
+  const estado = useLiveQuery(obterEstadoDoCofre, [])
+  const chave = estado?.chave ?? null
+  const entradas = useLiveQuery(async () => (chave ? listarEntradasDoCofre(chave) : []), [chave])
 
   return {
-    isCarregandoConfiguracao: configuracao === undefined,
-    hasCofreConfigurado: configuracao !== null && configuracao !== undefined,
-    isDesbloqueado,
-    chaveMestra,
+    isCarregandoConfiguracao: estado === undefined,
+    hasCofreConfigurado: estado?.hasConfiguracao ?? false,
+    isDesbloqueado: chave !== null,
+    chaveMestra: chave,
     entradas: entradas ?? [],
-    isCarregandoEntradas: isDesbloqueado && entradas === undefined,
-    desbloquear,
-    bloquear,
+    isCarregandoEntradas: chave !== null && entradas === undefined,
   }
 }

@@ -1,7 +1,7 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useRef } from 'react'
-import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { MoreHorizontal, Pencil, Play, Square, Trash2 } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -17,9 +17,17 @@ import { useAcoesSubtarefa } from '@/features/dia/hooks/use-acoes-subtarefa'
 import { AlcaArrastar } from '@/components/alca-arrastar'
 import { useDuploCliqueParaEditar } from '@/hooks/use-duplo-clique-para-editar'
 import { TituloEditavel } from '@/components/titulo-editavel'
+import { IndicadorAndamento } from '@/components/indicador-andamento'
+import { RodapeTempoDoMenu } from '@/components/rodape-tempo-do-menu'
+import { identidadeDaSubetapa } from '@/domain/subetapas'
+import { formatarTempoGasto } from '@/domain/tempo'
+import { useTempoDasSubetapas } from '@/hooks/contexto-tempo-subetapas'
+import { useAndamento } from '@/hooks/use-andamento'
 
 interface ItemSubtarefaProps {
   subtarefa: Subtask
+  /** Dono concluído não deixa ligar a subetapa. */
+  isDonoPendente: boolean
   isEditando: boolean
   /** Quem edita (a lista guarda qual subetapa está em edição, para o Backspace saltar de linha). */
   onMudarEdicao: (isEditando: boolean) => void
@@ -32,6 +40,7 @@ interface ItemSubtarefaProps {
 /** Subetapa: alça, caixa de seleção, título editável e menu ⋯ (Renomear, Excluir). */
 export function ItemSubtarefa({
   subtarefa,
+  isDonoPendente,
   isEditando,
   onMudarEdicao,
   onApagarVazio,
@@ -40,6 +49,14 @@ export function ItemSubtarefa({
   const { definirConclusaoSubtarefa, renomearSubtarefa, excluirSubtarefa } = useAcoesSubtarefa()
   const { selecionados, tipo } = useSelecaoDaFolha()
   const isSelecionada = tipo === 'subetapas' && selecionados.has(subtarefa.id)
+  const { definirSubetapaEmAndamento } = useAndamento()
+  const tempos = useTempoDasSubetapas()
+  const chave = identidadeDaSubetapa(subtarefa)
+  const inicioLigada = tempos?.abertasPorDono
+    .get(subtarefa.taskId)
+    ?.find((sessao) => sessao.subetapaId === chave)?.inicio
+  const tempoMs = tempos?.fechadoPorSubetapa.get(chave) ?? 0
+  const podeLigar = tempos?.isHoje === true && isDonoPendente && !subtarefa.concluida
   const {
     attributes,
     listeners,
@@ -110,6 +127,18 @@ export function ItemSubtarefa({
           )}
         />
       </div>
+      {inicioLigada ? (
+        <IndicadorAndamento desde={inicioLigada} className="text-[0.6875rem]" />
+      ) : (
+        tempoMs > 0 && (
+          <span
+            data-tempo-subetapa=""
+            className="text-xs whitespace-nowrap text-grafite tabular-nums"
+          >
+            {formatarTempoGasto(tempoMs)}
+          </span>
+        )
+      )}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <Button
@@ -131,6 +160,19 @@ export function ItemSubtarefa({
             isAbrindoCampoRef.current = false
           }}
         >
+          {inicioLigada ? (
+            <DropdownMenuItem onSelect={() => void definirSubetapaEmAndamento(subtarefa.id, false)}>
+              <Square /> Parar andamento
+            </DropdownMenuItem>
+          ) : (
+            podeLigar && (
+              <DropdownMenuItem
+                onSelect={() => void definirSubetapaEmAndamento(subtarefa.id, true)}
+              >
+                <Play /> Marcar como em andamento
+              </DropdownMenuItem>
+            )
+          )}
           <DropdownMenuItem
             onSelect={() => {
               isAbrindoCampoRef.current = true
@@ -145,6 +187,7 @@ export function ItemSubtarefa({
           >
             <Trash2 /> Excluir
           </DropdownMenuItem>
+          {tempos && <RodapeTempoDoMenu alvo={{ tipo: 'subetapa', id: chave }} />}
         </DropdownMenuContent>
       </DropdownMenu>
     </li>

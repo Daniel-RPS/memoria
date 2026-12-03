@@ -150,6 +150,8 @@ export interface GroupItem extends EntidadeBase {
  */
 export interface Subtask extends EntidadeBase {
   taskId: string
+  /** Id da primeira da cadeia de cópias (item levado a outro dia); ausente = o próprio `id`. */
+  origemId?: string
   titulo: string
   concluida: boolean
   ordem: number
@@ -237,6 +239,8 @@ export interface TimeSession extends EntidadeBase {
   grupoId?: string
   /** Categoria da tarefa ou do grupo (`undefined` = sem categoria). */
   categoryId?: string
+  /** Subetapa medida (`origemId ?? id` dela); ausente = tempo geral da tarefa. */
+  subetapaId?: string
   /** Momento ISO (UTC) em que o andamento começou. */
   inicio: string
   /** Momento ISO (UTC) em que o andamento parou; ausente enquanto a sessão está aberta. */
@@ -309,5 +313,16 @@ export interface VaultMeta extends EntidadeBase {
 /** Senha armazenada no Cofre; origem e senha ficam cifradas no IndexedDB. */
 export interface VaultEntry extends EntidadeBase {
   origemCifrada: DadoCifrado
+  /** Opcional: senhas antigas (ou sem email) não têm o campo. */
+  emailCifrado?: DadoCifrado
   senhaCifrada: DadoCifrado
+}
+
+/**
+ * Cofre desbloqueado neste navegador até o usuário clicar em "Bloquear": só a CryptoKey já
+ * derivada e NÃO extraível. Nunca entra no backup; `salt` diz a qual cofre a chave pertence.
+ */
+export interface VaultSession extends EntidadeBase {
+  salt: string
+  chave: CryptoKey
 }

@@ -11,14 +11,13 @@ import { ErroDeValidacao } from '@/lib/erros'
 
 interface TelaBloqueioCofreProps {
   hasCofreConfigurado: boolean
-  onDesbloquear: (chave: CryptoKey) => void
 }
 
 /**
- * Tela exibida enquanto a chave derivada da senha mestra não está em memória.
- * Nunca persiste a senha mestra nem a chave fora da sessão atual.
+ * Tela exibida enquanto o cofre está bloqueado. Desbloquear guarda a chave derivada (não
+ * extraível) até o usuário clicar em "Bloquear"; a senha mestra nunca é salva.
  */
-export function TelaBloqueioCofre({ hasCofreConfigurado, onDesbloquear }: TelaBloqueioCofreProps) {
+export function TelaBloqueioCofre({ hasCofreConfigurado }: TelaBloqueioCofreProps) {
   const [senhaMestra, setSenhaMestra] = useState('')
   const [confirmacao, setConfirmacao] = useState('')
   const [isVisivel, setIsVisivel] = useState(false)
@@ -48,10 +47,9 @@ export function TelaBloqueioCofre({ hasCofreConfigurado, onDesbloquear }: TelaBl
     setIsProcessando(true)
     try {
       if (!hasCofreConfigurado) {
-        const chave = await inicializarCofre(senhaMestra)
+        await inicializarCofre(senhaMestra)
         setSenhaMestra('')
         setConfirmacao('')
-        onDesbloquear(chave)
         return
       }
 
@@ -61,7 +59,6 @@ export function TelaBloqueioCofre({ hasCofreConfigurado, onDesbloquear }: TelaBl
         return
       }
       setSenhaMestra('')
-      onDesbloquear(chave)
     } catch (falha) {
       setErro(
         falha instanceof ErroDeValidacao
@@ -92,7 +89,7 @@ export function TelaBloqueioCofre({ hasCofreConfigurado, onDesbloquear }: TelaBl
           </h2>
           <p className="mt-1 text-[0.9375rem] text-grafite">
             {hasCofreConfigurado
-              ? 'Digite sua senha mestra para descriptografar e gerenciar suas senhas nesta sessão.'
+              ? 'Digite sua senha mestra para abrir o cofre. Ele continua aberto neste navegador até você clicar em Bloquear.'
               : 'Suas senhas são criptografadas com AES-GCM no navegador. A senha mestra não fica salva em lugar nenhum; se for perdida, não há como recuperar os registros.'}
           </p>
         </div>

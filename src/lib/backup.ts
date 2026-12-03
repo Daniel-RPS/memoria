@@ -17,7 +17,9 @@ import { preencherOrdemDosProcedimentos } from '@/domain/procedimentos'
 /** Identifica o arquivo como backup do MemorIA. */
 export const MARCA_DO_APP = 'MemorIA'
 /** Versão do formato do arquivo; mude só se a estrutura do JSON mudar. */
-export const FORMATO_ATUAL = 19
+export const FORMATO_ATUAL = 21
+/** Primeiro formato com o Cofre: arquivo anterior não tem o que pôr no lugar do Cofre atual. */
+const FORMATO_DO_COFRE = 19
 
 const dataLocal = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data fora do formato AAAA-MM-DD.')
 const texto = z.string()
@@ -119,6 +121,8 @@ const itemDeGrupo = z.object({
 const subtarefa = z.object({
   ...base,
   taskId: id,
+  // Formato 21: tempo nas subetapas.
+  origemId: texto.optional(),
   titulo: texto,
   concluida: z.boolean(),
   ordem: z.number(),
@@ -202,6 +206,8 @@ const sessaoDeTempo = z.object({
   cadeiaId: texto.optional(),
   grupoId: texto.optional(),
   categoryId: texto.optional(),
+  // Formato 21: sem o campo = tempo geral da tarefa.
+  subetapaId: texto.optional(),
   inicio: texto,
   fim: texto.optional(),
 })
@@ -246,6 +252,8 @@ const vaultMeta = z.object({
 const vaultEntry = z.object({
   ...base,
   origemCifrada: dadoCifrado,
+  // Formato 20: email opcional, também cifrado.
+  emailCifrado: dadoCifrado.optional(),
   senhaCifrada: dadoCifrado,
 })
 
@@ -337,6 +345,11 @@ export type Backup = z.output<typeof esquemaBackup>
 export type AnexoNoArquivo = Backup['tabelas']['attachments'][number]
 export type NomeTabela = keyof Backup['tabelas']
 
+/** Backup feito antes de existir o Cofre: restaurá-lo mantém o Cofre deste navegador. */
+export function isBackupAnteriorAoCofre(backup: Pick<Backup, 'formato'>) {
+  return backup.formato < FORMATO_DO_COFRE
+}
+
 /** Nomes legíveis de cada tabela, no singular e no plural. */
 export const NOMES_DAS_TABELAS: Record<NomeTabela, [string, string]> = {
   tasks: ['tarefa', 'tarefas'],
@@ -361,6 +374,16 @@ export type Quantidades = Record<NomeTabela, number>
 export function quantidadesDoBackup(backup: Pick<Backup, 'tabelas'>): Quantidades {
   const nomes = Object.keys(NOMES_DAS_TABELAS) as NomeTabela[]
   return Object.fromEntries(nomes.map((nome) => [nome, backup.tabelas[nome].length])) as Quantidades
+}
+
+/** O que a restauração faz com o Cofre atual; `null` quando não há Cofre a perder. */
+export function avisoDoCofreAoRestaurar(backup: Backup, atuais: Quantidades): string | null {
+  if (atuais.vaultMeta === 0 && atuais.vaultEntries === 0) return null
+  if (isBackupAnteriorAoCofre(backup)) {
+    return 'Este backup é anterior ao Cofre: as senhas do Cofre deste navegador serão mantidas.'
+  }
+  const nomear = (total: number) => `${total} ${total === 1 ? 'senha' : 'senhas'}`
+  return `O Cofre atual (${nomear(atuais.vaultEntries)}) será trocado pelo do arquivo (${nomear(backup.tabelas.vaultEntries.length)}).`
 }
 
 /** "312 tarefas", "1 procedimento"… para cada tabela com pelo menos um registro. */

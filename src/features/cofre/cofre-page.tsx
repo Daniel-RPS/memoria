@@ -3,9 +3,14 @@ import { Lock, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { CabecalhoPagina } from '@/components/cabecalho-pagina'
 import { Button } from '@/components/ui/button'
-import { criarEntradaNoCofre, excluirEntradaDoCofre } from '@/db/repositories/cofre-repository'
+import {
+  bloquearCofre,
+  criarEntradaNoCofre,
+  excluirEntradaDoCofre,
+} from '@/db/repositories/cofre-repository'
 import { CartaoNovaSenha } from '@/features/cofre/components/cartao-nova-senha'
 import { CartaoSenhaCofre } from '@/features/cofre/components/cartao-senha-cofre'
+import { CartaoSenhaIlegivel } from '@/features/cofre/components/cartao-senha-ilegivel'
 import { TelaBloqueioCofre } from '@/features/cofre/components/tela-bloqueio-cofre'
 import { useCofre } from '@/features/cofre/hooks/use-cofre'
 
@@ -18,18 +23,20 @@ export function CofrePage() {
     chaveMestra,
     entradas,
     isCarregandoEntradas,
-    desbloquear,
-    bloquear,
   } = useCofre()
 
   const [isAdicionando, setIsAdicionando] = useState(false)
 
-  function handleBloquear() {
+  async function handleBloquear() {
     setIsAdicionando(false)
-    bloquear()
+    try {
+      await bloquearCofre()
+    } catch {
+      toast.error('Não foi possível bloquear o cofre. Tente de novo.')
+    }
   }
 
-  async function handleSalvarSenha(dados: { origem: string; senha: string }) {
+  async function handleSalvarSenha(dados: { origem: string; email: string; senha: string }) {
     if (!chaveMestra) return
     await criarEntradaNoCofre(chaveMestra, dados)
     setIsAdicionando(false)
@@ -47,7 +54,7 @@ export function CofrePage() {
         descricao="Local onde você pode guardar suas senhas, esses dados ficam apenas em seu navegador"
         acao={
           isDesbloqueado ? (
-            <Button type="button" variant="outline" size="sm" onClick={handleBloquear}>
+            <Button type="button" variant="outline" size="sm" onClick={() => void handleBloquear()}>
               <Lock aria-hidden /> Bloquear
             </Button>
           ) : undefined
@@ -57,7 +64,7 @@ export function CofrePage() {
       {isCarregandoConfiguracao ? (
         <p className="mt-8 text-sm text-grafite">Carregando cofre…</p>
       ) : !isDesbloqueado || !chaveMestra ? (
-        <TelaBloqueioCofre hasCofreConfigurado={hasCofreConfigurado} onDesbloquear={desbloquear} />
+        <TelaBloqueioCofre hasCofreConfigurado={hasCofreConfigurado} />
       ) : (
         <div className="mt-6">
           <div className="flex justify-end">
@@ -86,14 +93,18 @@ export function CofrePage() {
                 Nenhuma senha guardada ainda. Clique no botão + para adicionar a primeira.
               </div>
             ) : (
-              entradas.map((entrada) => (
-                <CartaoSenhaCofre
-                  key={entrada.id}
-                  entrada={entrada}
-                  chaveMestra={chaveMestra}
-                  onExcluir={handleExcluir}
-                />
-              ))
+              entradas.map((entrada) =>
+                entrada.isIlegivel ? (
+                  <CartaoSenhaIlegivel key={entrada.id} id={entrada.id} onExcluir={handleExcluir} />
+                ) : (
+                  <CartaoSenhaCofre
+                    key={entrada.id}
+                    entrada={entrada}
+                    chaveMestra={chaveMestra}
+                    onExcluir={handleExcluir}
+                  />
+                ),
+              )
             )}
           </div>
         </div>

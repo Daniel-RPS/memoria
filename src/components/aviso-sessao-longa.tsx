@@ -37,10 +37,10 @@ export function AvisoSessaoLonga() {
     return encontrarSessoesLongas(dados, new Date().toISOString())
   }, [])
 
-  const avisoAtivo = avisos?.find((aviso) => !dispensadas.has(aviso.sessaoId))
+  const avisoAtivo = avisos?.find((aviso) => !dispensadas.has(aviso.chave))
 
-  function handleManter(sessaoId: string) {
-    setDispensadas((atual) => new Set(atual).add(sessaoId))
+  function handleManter(chave: string) {
+    setDispensadas((atual) => new Set(atual).add(chave))
   }
 
   function handleAbrirAjuste(aviso: DadosAvisoSessaoLonga) {
@@ -56,7 +56,7 @@ export function AvisoSessaoLonga() {
     try {
       const fimIso = calcularFimAjustado(ajustando.inicio, horarioFim)
       await ajustarFimDaSessao(ajustando.sessaoId, fimIso)
-      setDispensadas((atual) => new Set(atual).add(ajustando.sessaoId))
+      setDispensadas((atual) => new Set(atual).add(ajustando.chave))
       setAjustando(null)
     } catch (err) {
       setErro(err instanceof ErroDeValidacao ? err.message : 'Horário inválido.')
@@ -78,7 +78,7 @@ export function AvisoSessaoLonga() {
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => handleManter(avisoAtivo.sessaoId)}
+              onClick={() => handleManter(avisoAtivo.chave)}
             >
               Manter
             </Button>

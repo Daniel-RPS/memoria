@@ -14,6 +14,7 @@ import type {
   TimeSession,
   VaultEntry,
   VaultMeta,
+  VaultSession,
 } from '@/db/types'
 import {
   maesDasSubcategorias,
@@ -48,6 +49,7 @@ export class MemoriaDatabase extends Dexie {
   adiamentos!: EntityTable<Adiamento, 'id'>
   vaultMeta!: EntityTable<VaultMeta, 'id'>
   vaultEntries!: EntityTable<VaultEntry, 'id'>
+  vaultSession!: EntityTable<VaultSession, 'id'>
 
   constructor(nome = 'memoria') {
     super(nome)
@@ -364,6 +366,14 @@ export class MemoriaDatabase extends Dexie {
       vaultMeta: 'id',
       vaultEntries: 'id, criadoEm',
     })
+    // v19: `vaultSession` (chave do Cofre desbloqueado, não extraível, fora do backup).
+    // Só tabela nova; nada a converter.
+    this.version(19).stores({
+      vaultSession: 'id',
+    })
+    // v20: tempo nas subetapas (`sessions.subetapaId` e `subtasks.origemId`, opcionais e sem
+    // índice). Sessões antigas ficam como tempo geral: nada a converter.
+    this.version(20).stores({})
   }
 }
 

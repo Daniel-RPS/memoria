@@ -307,7 +307,7 @@ test('Marcar um item no cartão atualiza a contagem do cabeçalho; menu Levar pe
   await expect(cartaoCasa.getByText('encerrado')).toBeVisible()
 })
 
-test('Subetapas no cartão: digitar texto não inicia arrasto, Enter cria próxima e Esc sai', async ({
+test('Subetapas no popup do cartão: digitar texto não inicia arrasto, Enter cria próxima e Esc sai', async ({
   page,
 }) => {
   await semearDiaCartoes(page)
@@ -326,8 +326,10 @@ test('Subetapas no cartão: digitar texto não inicia arrasto, Enter cria próxi
   await cartaoCompra.getByRole('button', { name: 'Mais ações para Fazer compras' }).click()
   await page.getByRole('menuitem', { name: 'Adicionar subetapa' }).click()
 
+  // O popup abre já no campo
+  const popup = page.getByRole('dialog', { name: 'Fazer compras' })
   // Campo de nova subetapa deve estar focado
-  const campoNovaSubetapa = cartaoCompra.getByPlaceholder('Nova subetapa')
+  const campoNovaSubetapa = popup.getByPlaceholder('Adicionar subetapa')
   await expect(campoNovaSubetapa).toBeFocused()
 
   // Digitar texto longo com acentos, espaços e barras
@@ -339,28 +341,31 @@ test('Subetapas no cartão: digitar texto não inicia arrasto, Enter cria próxi
 
   // Apertar Enter para criar a primeira subetapa
   await campoNovaSubetapa.press('Enter')
-  await expect(cartaoCompra.getByText(textoSubetapa)).toBeVisible()
+  await expect(popup.getByText(textoSubetapa)).toBeVisible()
 
   // Digitar segunda subetapa
   await campoNovaSubetapa.fill('Comprar alho e azeite')
   await campoNovaSubetapa.press('Enter')
-  await expect(cartaoCompra.getByText('Comprar alho e azeite')).toBeVisible()
+  await expect(popup.getByText('Comprar alho e azeite')).toBeVisible()
 
-  // Pressionar Esc no campo vazio para sair (fecha o campo)
+  // Esc sai do campo e o seguinte fecha o popup
   await campoNovaSubetapa.press('Escape')
+  await expect(popup).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(popup).toHaveCount(0)
 
   // Contador no cartão deve mostrar "0/2"
   await expect(cartaoCompra.getByText('0/2')).toBeVisible()
 
-  // Reabrir o painel clicando no botão "0/2" para ver as subetapas
-  await cartaoCompra.getByRole('button', { name: /Subetapas de Fazer compras/ }).click()
+  // Reabrir o popup clicando no botão "0/2" para ver as subetapas
+  await cartaoCompra.getByRole('button', { name: 'Ver subetapas (0/2)' }).click()
 
-  // As subetapas continuam visíveis dentro do painel
-  await expect(cartaoCompra.getByText(textoSubetapa)).toBeVisible()
-  await expect(cartaoCompra.getByText('Comprar alho e azeite')).toBeVisible()
+  // As subetapas continuam visíveis dentro do popup
+  await expect(popup.getByText(textoSubetapa)).toBeVisible()
+  await expect(popup.getByText('Comprar alho e azeite')).toBeVisible()
 
   // Clicar/selecionar texto dentro de uma subetapa não inicia arrasto
-  await cartaoCompra.getByText('Comprar alho e azeite').click({ clickCount: 2 })
+  await popup.getByText('Comprar alho e azeite').click({ clickCount: 2 })
   await expect(page.locator('.rotate-1.shadow-lg')).toHaveCount(0)
 })
 

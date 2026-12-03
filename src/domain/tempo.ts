@@ -8,9 +8,11 @@ import type {
   GroupCard,
   GroupItem,
   GroupSeries,
+  Subtask,
   Task,
   TimeSession,
 } from '@/db/types'
+import { identidadeDaSubetapa } from '@/domain/subetapas'
 import { SEM_ANDAMENTO } from '@/lib/andamento'
 import { deDataLocal, paraDataLocal, somarDias } from '@/lib/datas'
 import { ErroDeValidacao } from '@/lib/erros'
@@ -48,9 +50,7 @@ export function rotuloDoDiaEscolhido(
 }
 
 /** Rótulo curto do botão "Escolher…" quando há um intervalo personalizado ativo (legado). */
-export function rotuloDoIntervaloPersonalizado(
-  periodo: PeriodoDeDados,
-): string | undefined {
+export function rotuloDoIntervaloPersonalizado(periodo: PeriodoDeDados): string | undefined {
   if (periodo.tipo === 'escolher') return rotuloBotaoEscolher(periodo.dias)
   return undefined
 }
@@ -71,12 +71,17 @@ export function duracaoDaSessaoMs(
  * abaixo de 1 min → "agora · <1 min"; 1..59 min → "agora · 12 min"; ≥ 1h → "agora · 1h 05".
  */
 export function formatarTempoAgora(ms: number): string {
+  return `agora · ${formatarTempoGasto(ms)}`
+}
+
+/** "<1 min", "12 min" ou "3h 03": subetapas e "Tempo gasto" dos menus ⋯. */
+export function formatarTempoGasto(ms: number): string {
   const minutos = Math.floor(Math.max(0, ms) / 60_000)
-  if (minutos < 1) return 'agora · <1 min'
-  if (minutos < 60) return `agora · ${minutos} min`
+  if (minutos < 1) return '<1 min'
+  if (minutos < 60) return `${minutos} min`
   const horas = Math.floor(minutos / 60)
   const resto = minutos % 60
-  return `agora · ${horas}h ${String(resto).padStart(2, '0')}`
+  return `${horas}h ${String(resto).padStart(2, '0')}`
 }
 
 /**
@@ -208,9 +213,20 @@ export interface DadosDeTempo {
   cards: GroupCard[]
   series: GroupSeries[]
   categorias: Category[]
+  /** Só para dar nome às sessões de subetapa. */
+  subetapas?: Subtask[]
+}
+
+export interface TempoDaSubetapaNaTarefa {
+  /** `null` = "Sem subetapa" (tempo geral). */
+  id: string | null
+  titulo: string
+  tempoMs: number
 }
 
 export interface SessaoNoPeriodo {
+  /** Nome da subetapa medida; ausente = tempo geral. */
+  subetapa?: { id: string; titulo: string }
   id: string
   inicio: string
   fim?: string
@@ -231,6 +247,10 @@ export interface ResumoTarefaNoTempo {
   tempoTotalMs: number
   diasTrabalhados: DataLocal[]
   sessoes: SessaoNoPeriodo[]
+  /** Detalhamento por subetapa; ausente se a tarefa não tem tempo em nenhuma. */
+  porSubetapa?: TempoDaSubetapaNaTarefa[]
+  /** As subetapas somam mais que a tarefa: rodaram ao mesmo tempo. */
+  isSimultaneo?: boolean
 }
 
 export interface TempoPorCategoria {
@@ -323,6 +343,8 @@ export interface TarefaNaCategoria {
   tempoTotalMs: number
   diasTrabalhados: DataLocal[]
   sessoes: SessaoNoPeriodo[]
+  porSubetapa?: TempoDaSubetapaNaTarefa[]
+  isSimultaneo?: boolean
 }
 
 export interface CategoriaComTarefas {
@@ -469,6 +491,43 @@ function criarResolvedorDeAlvo(dados: DadosDeTempo) {
       categoria: resolverCategoria(serieFallback?.categoryId ?? sessao.categoryId),
       isArquivada: false,
     }
+  }
+}
+
+/** Uma subetapa por identidade (entre as cópias, a mexida por último dá o nome). */
+function mapearSubetapas(subetapas: Subtask[]) {
+  return new Map(
+    [...subetapas]
+      .sort((a, b) => a.atualizadoEm.localeCompare(b.atualizadoEm))
+      .map((subetapa) => [identidadeDaSubetapa(subetapa), subetapa]),
+  )
+}
+
+/** Tempo de cada subetapa na ordem delas, com "Sem subetapa" por último. */
+function detalharPorSubetapa(
+  sessoes: SessaoNoPeriodo[],
+  subetapas: Map<string, Subtask>,
+  tempoDaTarefaMs: number,
+): { porSubetapa?: TempoDaSubetapaNaTarefa[]; isSimultaneo?: boolean } {
+  if (!sessoes.some((sessao) => sessao.subetapa)) return {}
+  const linhas = new Map<string | null, TempoDaSubetapaNaTarefa>()
+  for (const sessao of sessoes) {
+    const id = sessao.subetapa?.id ?? null
+    const linha = linhas.get(id) ?? {
+      id,
+      titulo: sessao.subetapa?.titulo ?? 'Sem subetapa',
+      tempoMs: 0,
+    }
+    linha.tempoMs += sessao.duracaoNoPeriodoMs
+    linhas.set(id, linha)
+  }
+  const ordemDe = (id: string | null) =>
+    id === null ? Number.POSITIVE_INFINITY : (subetapas.get(id)?.ordem ?? 0)
+  const soma = [...linhas.values()].reduce((total, linha) => total + linha.tempoMs, 0)
+  return {
+    porSubetapa: [...linhas.values()].sort((a, b) => ordemDe(a.id) - ordemDe(b.id)),
+    // Folga de 1 s para arredondamento.
+    ...(soma - tempoDaTarefaMs >= 1000 ? { isSimultaneo: true } : {}),
   }
 }
 
@@ -641,6 +700,7 @@ export function montarRelatorioDeTempo(
   const intervaloCompat = { inicio: minDia, fim: maxDia }
 
   const resolverAlvo = criarResolvedorDeAlvo(dados)
+  const subetapaPorChave = mapearSubetapas(dados.subetapas ?? [])
 
   const mapaTarefas = new Map<
     string,
@@ -663,67 +723,34 @@ export function montarRelatorioDeTempo(
   let tempoTotalMs = 0
   const fatiasPorDia = new Map<DataLocal, FatiaComCategoria[]>()
 
+  const duracaoNoPeriodo = (sessao: TimeSession) =>
+    limitesIntervalos.reduce(
+      (soma, lim) =>
+        soma + (cortarSessaoNoIntervalo(sessao, lim.inicioMs, lim.fimMs, agoraIso)?.duracaoMs ?? 0),
+      0,
+    )
+  // Fatia por dia local e filtra só os dias pertencentes ao conjunto
+  const fatiasNoPeriodo = (sessao: TimeSession) =>
+    fatiarSessaoPorDiaLocal(sessao, agoraIso).filter((f) => setDias.has(f.data) && f.duracaoMs > 0)
+
+  // 1ª passada: as sessões de cada tarefa/item, como foram gravadas.
+  const brutasPorAlvo = new Map<string, TimeSession[]>()
   for (const sessao of dados.sessoes) {
-    const inicioSessaoMs = new Date(sessao.inicio).getTime()
-    const fimSessaoMs = new Date(sessao.fim ?? agoraIso).getTime()
-    if (Number.isNaN(inicioSessaoMs) || Number.isNaN(fimSessaoMs) || fimSessaoMs <= inicioSessaoMs) {
-      continue
-    }
-
-    // Verifica se toca algum dos intervalos do conjunto de dias
-    let duracaoSessaoNoPeriodo = 0
-    for (const lim of limitesIntervalos) {
-      const corte = cortarSessaoNoIntervalo(sessao, lim.inicioMs, lim.fimMs, agoraIso)
-      if (corte && corte.duracaoMs > 0) {
-        duracaoSessaoNoPeriodo += corte.duracaoMs
-      }
-    }
+    const duracaoSessaoNoPeriodo = duracaoNoPeriodo(sessao)
     if (duracaoSessaoNoPeriodo <= 0) continue
-
-    const alvo = resolverAlvo(sessao)
-    // Fatia por dia local e filtra só os dias pertencentes ao conjunto
-    const fatiasTodas = fatiarSessaoPorDiaLocal(sessao, agoraIso)
-    const fatias = fatiasTodas.filter((f) => setDias.has(f.data) && f.duracaoMs > 0)
+    const fatias = fatiasNoPeriodo(sessao)
     if (fatias.length === 0) continue
 
-    tempoTotalMs += duracaoSessaoNoPeriodo
-
-    // Soma por dia
-    for (const fatia of fatias) {
-      mapaDias.set(fatia.data, (mapaDias.get(fatia.data) ?? 0) + fatia.duracaoMs)
-    }
-
-    // Soma por categoria
-    const chaveCat = alvo.categoria?.id ?? null
-    const atualCat = mapaCategorias.get(chaveCat) ?? {
-      categoryId: chaveCat,
-      nome: alvo.categoria?.nome ?? 'Sem categoria',
-      cor: alvo.categoria?.cor ?? null,
-      tempoMs: 0,
-    }
-    atualCat.tempoMs += duracaoSessaoNoPeriodo
-    mapaCategorias.set(chaveCat, atualCat)
-
-    // Coleta fatias para cálculo do tempo real
-    for (const fatia of fatias) {
-      const lista = fatiasPorDia.get(fatia.data) ?? []
-      lista.push({
-        inicioMs: fatia.inicioMs,
-        fimMs: fatia.fimMs,
-        categoryId: chaveCat,
-      })
-      fatiasPorDia.set(fatia.data, lista)
-    }
-
-    // Soma por tarefa/item
+    const alvo = resolverAlvo(sessao)
     let entrada = mapaTarefas.get(alvo.chave)
     if (!entrada) {
       entrada = { alvo, tempoTotalMs: 0, dias: new Set(), sessoes: [] }
       mapaTarefas.set(alvo.chave, entrada)
     }
-    entrada.tempoTotalMs += duracaoSessaoNoPeriodo
-    for (const fatia of fatias) entrada.dias.add(fatia.data)
+    brutasPorAlvo.set(alvo.chave, [...(brutasPorAlvo.get(alvo.chave) ?? []), sessao])
+    const subetapa = sessao.subetapaId ? subetapaPorChave.get(sessao.subetapaId) : undefined
     entrada.sessoes.push({
+      ...(subetapa ? { subetapa: { id: sessao.subetapaId!, titulo: subetapa.titulo } } : {}),
       id: sessao.id,
       inicio: sessao.inicio,
       fim: sessao.fim,
@@ -732,6 +759,33 @@ export function montarRelatorioDeTempo(
       duracaoNoPeriodoMs: duracaoSessaoNoPeriodo,
       isAberta: sessao.fim === undefined,
     })
+  }
+
+  // 2ª passada: as somas usam o tempo real de cada tarefa (subetapas simultâneas contam uma vez).
+  for (const [chaveAlvo, entrada] of mapaTarefas) {
+    const chaveCat = entrada.alvo.categoria?.id ?? null
+    const atualCat = mapaCategorias.get(chaveCat) ?? {
+      categoryId: chaveCat,
+      nome: entrada.alvo.categoria?.nome ?? 'Sem categoria',
+      cor: entrada.alvo.categoria?.cor ?? null,
+      tempoMs: 0,
+    }
+    mapaCategorias.set(chaveCat, atualCat)
+
+    for (const trecho of unirSobrepostas(brutasPorAlvo.get(chaveAlvo) ?? [], agoraIso)) {
+      const duracao = duracaoNoPeriodo(trecho)
+      tempoTotalMs += duracao
+      atualCat.tempoMs += duracao
+      entrada.tempoTotalMs += duracao
+      for (const fatia of fatiasNoPeriodo(trecho)) {
+        entrada.dias.add(fatia.data)
+        mapaDias.set(fatia.data, (mapaDias.get(fatia.data) ?? 0) + fatia.duracaoMs)
+        // Fatias para o cálculo do tempo real
+        const lista = fatiasPorDia.get(fatia.data) ?? []
+        lista.push({ inicioMs: fatia.inicioMs, fimMs: fatia.fimMs, categoryId: chaveCat })
+        fatiasPorDia.set(fatia.data, lista)
+      }
+    }
   }
 
   const tarefas: ResumoTarefaNoTempo[] = [...mapaTarefas.values()]
@@ -745,6 +799,7 @@ export function montarRelatorioDeTempo(
       tempoTotalMs: totalTarefa,
       diasTrabalhados: [...dias].sort(),
       sessoes: [...sessoes].sort((a, b) => b.inicio.localeCompare(a.inicio)),
+      ...detalharPorSubetapa(sessoes, subetapaPorChave, totalTarefa),
     }))
     .sort((a, b) => b.tempoTotalMs - a.tempoTotalMs || a.titulo.localeCompare(b.titulo, 'pt-BR'))
 
@@ -903,7 +958,10 @@ export function calcularResumoTempo(
   for (const tarefa of tarefas) {
     const sessoesValidas = tarefa.sessoes.filter((s) => s.duracaoNoPeriodoMs >= 60_000)
     if (sessoesValidas.length > 0) {
-      const tempoValidoMs = sessoesValidas.reduce((acc, s) => acc + s.duracaoNoPeriodoMs, 0)
+      const tempoValidoMs = Math.min(
+        tarefa.tempoTotalMs,
+        sessoesValidas.reduce((acc, s) => acc + s.duracaoNoPeriodoMs, 0),
+      )
       if (tempoValidoMs >= 60_000) {
         candidatasMenor.push({
           titulo: tarefa.titulo,
@@ -1027,6 +1085,8 @@ export function agruparTarefasPorCategoria(tarefas: ResumoTarefaNoTempo[]): Cate
       tempoTotalMs: t.tempoTotalMs,
       diasTrabalhados: t.diasTrabalhados,
       sessoes: [...t.sessoes].sort((a, b) => b.inicio.localeCompare(a.inicio)),
+      ...(t.porSubetapa ? { porSubetapa: t.porSubetapa } : {}),
+      ...(t.isSimultaneo ? { isSimultaneo: true } : {}),
     })
   }
 
@@ -1123,23 +1183,95 @@ export function somarTempoDoAlvo(
   agoraIso: string = new Date().toISOString(),
 ): number {
   const itemPorId = new Map(itens.map((i) => [i.id, i]))
-  return sessoes.reduce((soma, sessao) => {
+  const doAlvo = sessoes.filter((sessao) => {
     if (alvo.tipo === 'tarefa') {
-      const pertence = sessao.tarefaId === alvo.id || sessao.cadeiaId === alvo.id
-      return pertence ? soma + duracaoDaSessaoMs(sessao, agoraIso) : soma
+      return sessao.tarefaId === alvo.id || sessao.cadeiaId === alvo.id
     }
     const cadeiaDaSessao =
       sessao.cadeiaId ??
       (sessao.itemId ? resolverCadeiaDoItem(sessao.itemId, itemPorId) : sessao.tarefaId)
-    const pertence =
+    return (
       cadeiaDaSessao === alvo.cadeiaId ||
       sessao.itemId === alvo.id ||
       sessao.tarefaId === alvo.cadeiaId
-    return pertence ? soma + duracaoDaSessaoMs(sessao, agoraIso) : soma
-  }, 0)
+    )
+  })
+  return tempoDaUniaoMs(doAlvo, agoraIso)
+}
+
+/** Tempo real: trechos sobrepostos contam uma vez só. */
+function tempoDaUniaoMs(sessoes: TimeSession[], agoraIso: string): number {
+  const fatias = sessoes.flatMap((sessao) => {
+    const trecho = cortarSessaoNoIntervalo(sessao, -Infinity, Infinity, agoraIso)
+    return trecho ? [{ ...trecho, categoryId: null }] : []
+  })
+  return calcularTempoRealDoDia(fatias).tempoAtivoMs
+}
+
+/** Tempo de uma subetapa (`origemId ?? id`), somando os dias anteriores. */
+export function somarTempoDaSubetapa(
+  sessoes: TimeSession[],
+  subetapaId: string,
+  agoraIso: string = new Date().toISOString(),
+): number {
+  return tempoDaUniaoMs(
+    sessoes.filter((sessao) => sessao.subetapaId === subetapaId),
+    agoraIso,
+  )
+}
+
+export interface ResumoDasSessoes {
+  /** Tempo já fechado de cada subetapa. */
+  fechadoPorSubetapa: Map<string, number>
+  /** Sessões abertas de cada dono (id da tarefa ou do item): uma por subetapa ligada. */
+  abertasPorDono: Map<string, TimeSession[]>
+}
+
+/** O que as linhas do Dia precisam saber das sessões. */
+export function resumirSessoes(sessoes: TimeSession[]): ResumoDasSessoes {
+  const fechadoPorSubetapa = new Map<string, number>()
+  const abertasPorDono = new Map<string, TimeSession[]>()
+  for (const sessao of sessoes) {
+    const dono = sessao.itemId ?? sessao.tarefaId
+    if (sessao.fim === undefined) {
+      if (dono) abertasPorDono.set(dono, [...(abertasPorDono.get(dono) ?? []), sessao])
+    } else if (sessao.subetapaId) {
+      fechadoPorSubetapa.set(
+        sessao.subetapaId,
+        (fechadoPorSubetapa.get(sessao.subetapaId) ?? 0) + duracaoDaSessaoMs(sessao),
+      )
+    }
+  }
+  return { fechadoPorSubetapa, abertasPorDono }
+}
+
+/**
+ * Sessões da MESMA tarefa ligadas ao mesmo tempo (várias subetapas) viram um trecho só, para o
+ * tempo dela não contar em dobro. Quem só encosta (troca no mesmo instante) continua separado.
+ */
+export function unirSobrepostas(
+  sessoes: TimeSession[],
+  agoraIso: string = new Date().toISOString(),
+): TimeSession[] {
+  const fimDe = (sessao: TimeSession) => new Date(sessao.fim ?? agoraIso).getTime()
+  const unidas: TimeSession[] = []
+  for (const sessao of [...sessoes].sort((a, b) => a.inicio.localeCompare(b.inicio))) {
+    const ultima = unidas.at(-1)
+    if (ultima && new Date(sessao.inicio).getTime() < fimDe(ultima)) {
+      if (fimDe(sessao) > fimDe(ultima)) {
+        unidas[unidas.length - 1] = { ...ultima, fim: sessao.fim ?? agoraIso }
+      }
+    } else {
+      unidas.push(sessao)
+    }
+  }
+  return unidas
 }
 
 export interface AvisoSessaoLonga {
+  /** Tarefa + início do andamento: identifica o aviso dispensado. */
+  chave: string
+  /** Uma das sessões abertas (a mais antiga). */
   sessaoId: string
   titulo: string
   inicio: string
@@ -1161,19 +1293,30 @@ export function encontrarSessoesLongas(
   const resolverAlvo = criarResolvedorDeAlvo(dados)
   const avisos: AvisoSessaoLonga[] = []
 
+  const primeiraAberta = new Map<string, TimeSession>()
   for (const sessao of dados.sessoes) {
     if (sessao.fim !== undefined) continue
-    const duracaoMs = duracaoDaSessaoMs(sessao, agoraIso)
-    const diaInicio = diaLocalDoMomento(sessao.inicio)
+    const donoId = sessao.itemId ?? sessao.tarefaId ?? sessao.id
+    const atual = primeiraAberta.get(donoId)
+    if (!atual || sessao.inicio < atual.inicio) primeiraAberta.set(donoId, sessao)
+  }
+  const donos = new Map([...dados.tarefas, ...dados.itens].map((dono) => [dono.id, dono]))
+
+  for (const [donoId, sessao] of primeiraAberta) {
+    // O mesmo início do "agora · X" da tarefa, que não zera ao parar uma das subetapas.
+    const inicio = donos.get(donoId)?.emAndamentoDesde ?? sessao.inicio
+    const duracaoMs = duracaoDaSessaoMs({ inicio }, agoraIso)
+    const diaInicio = diaLocalDoMomento(inicio)
     const isDeOutroDia = diaInicio !== undefined && diaHoje !== undefined && diaInicio < diaHoje
     if (duracaoMs < LIMITE_SESSAO_LONGA_MS || isDeOutroDia) continue
 
     const alvo = resolverAlvo(sessao)
     const tempoTexto = formatarDuracaoAviso(duracaoMs)
     avisos.push({
+      chave: `${donoId}|${inicio}`,
       sessaoId: sessao.id,
       titulo: alvo.titulo,
-      inicio: sessao.inicio,
+      inicio,
       duracaoMs,
       tempoTexto,
       mensagem: `‘${alvo.titulo}’ está em andamento há ${tempoTexto}`,
@@ -1228,9 +1371,19 @@ export function gerarCsvDeTempo(
   const limitesIntervalos = intervalos.map((inv) => limitesDoIntervaloLocal(inv.inicio, inv.fim))
   const resolverAlvo = criarResolvedorDeAlvo(dados)
 
-  const sessoesNoPeriodo: Array<{ sessao: TimeSession; corte: TrechoDeSessao; dataLocal: DataLocal }> = []
+  const sessoesNoPeriodo: Array<{
+    sessao: TimeSession
+    corte: TrechoDeSessao
+    dataLocal: DataLocal
+  }> = []
 
+  const porAlvo = new Map<string, TimeSession[]>()
   for (const sessao of dados.sessoes) {
+    const { chave } = resolverAlvo(sessao)
+    porAlvo.set(chave, [...(porAlvo.get(chave) ?? []), sessao])
+  }
+
+  for (const sessao of [...porAlvo.values()].flatMap((lista) => unirSobrepostas(lista, agoraIso))) {
     let duracaoTotal = 0
     let primeiroCorte: TrechoDeSessao | null = null
 
@@ -1295,6 +1448,8 @@ export async function abrirSessoesParaAlvos(
   tarefas: Task[],
   itens: GroupItem[],
   momento: string,
+  /** Subetapa que está sendo medida (a chamada é de um dono só). */
+  subetapaId?: string,
 ): Promise<TimeSession[]> {
   if (tarefas.length === 0 && itens.length === 0) return []
   const idsCards = [...new Set(itens.map((i) => i.cardId))]
@@ -1333,8 +1488,9 @@ export async function abrirSessoesParaAlvos(
     }),
   ]
 
-  await db.sessions.bulkAdd(novas)
-  return novas
+  const comSubetapa = subetapaId ? novas.map((sessao) => ({ ...sessao, subetapaId })) : novas
+  await db.sessions.bulkAdd(comSubetapa)
+  return comSubetapa
 }
 
 /**
@@ -1387,6 +1543,19 @@ export async function restaurarSessoes(opcoes: {
   if (opcoes.fechadas && opcoes.fechadas.length > 0) {
     await db.sessions.bulkPut(opcoes.fechadas)
   }
+}
+
+/** Subetapa excluída: o tempo dela continua na tarefa como tempo geral. */
+export async function desvincularSessoesDaSubetapa(
+  subetapaId: string,
+  momento: string,
+): Promise<void> {
+  await db.sessions
+    .filter((sessao) => sessao.subetapaId === subetapaId)
+    .modify((sessao) => {
+      delete sessao.subetapaId
+      sessao.atualizadoEm = momento
+    })
 }
 
 /** Apaga todas as sessões de uma tarefa solta excluída definitivamente. */
@@ -1543,34 +1712,61 @@ export async function editarSessao(
     })
 
     if (estavaAberta && !continuaAberta) {
-      if (atual.tarefaId) {
-        await db.tasks.update(atual.tarefaId, { ...SEM_ANDAMENTO, atualizadoEm: momento })
-      }
-      if (atual.itemId) {
-        await db.groupItems.update(atual.itemId, { ...SEM_ANDAMENTO, atualizadoEm: momento })
-      }
+      await desligarSeNadaAberto(atual, momento)
     } else if (estavaAberta && continuaAberta && mudancas.inicio !== atual.inicio) {
-      if (atual.tarefaId) {
-        await db.tasks.update(atual.tarefaId, {
-          emAndamentoDesde: mudancas.inicio,
-          atualizadoEm: momento,
-        })
-      }
-      if (atual.itemId) {
-        await db.groupItems.update(atual.itemId, {
-          emAndamentoDesde: mudancas.inicio,
-          atualizadoEm: momento,
-        })
-      }
+      await acompanharInicio(atual, mudancas.inicio, momento)
     }
   })
 }
 
-/** Atalho do aviso de sessão longa: define o horário de fim da sessão e para o andamento. */
+/** Todas as sessões abertas da tarefa ou do item (uma por subetapa ligada, ou a geral). */
+export function listarSessoesAbertasDe(donoId: string): Promise<TimeSession[]> {
+  return db.sessions
+    .filter((s) => s.fim === undefined && (s.itemId ?? s.tarefaId) === donoId)
+    .toArray()
+}
+
+/** A tarefa só sai de "em andamento" quando não sobra nenhuma sessão aberta dela. */
+async function desligarSeNadaAberto(sessao: TimeSession, momento: string) {
+  const donoId = sessao.itemId ?? sessao.tarefaId
+  if (!donoId || (await listarSessoesAbertasDe(donoId)).length > 0) return
+  await db.tasks.update(donoId, { ...SEM_ANDAMENTO, atualizadoEm: momento })
+  await db.groupItems.update(donoId, { ...SEM_ANDAMENTO, atualizadoEm: momento })
+}
+
+/** Início de sessão aberta corrigido: o "agora · X" da tarefa acompanha se era ela que o dava. */
+async function acompanharInicio(antes: TimeSession, inicio: string, momento: string) {
+  const donoId = antes.itemId ?? antes.tarefaId
+  if (!donoId) return
+  const dono = (await db.tasks.get(donoId)) ?? (await db.groupItems.get(donoId))
+  const desde = dono?.emAndamentoDesde
+  if (desde && inicio > desde && antes.inicio !== desde) return
+  const abertas = await listarSessoesAbertasDe(donoId)
+  const emAndamentoDesde = abertas.map((s) => s.inicio).sort()[0] ?? inicio
+  await db.tasks.update(donoId, { emAndamentoDesde, atualizadoEm: momento })
+  await db.groupItems.update(donoId, { emAndamentoDesde, atualizadoEm: momento })
+}
+
+/**
+ * Atalho do aviso de sessão longa: define o fim de TODAS as sessões abertas da tarefa e para o
+ * andamento. A que começou depois do horário informado fica com duração zero.
+ */
 export async function ajustarFimDaSessao(id: string, fimIso: string): Promise<void> {
-  const sessao = await db.sessions.get(id)
-  if (!sessao) return
-  await editarSessao(id, { inicio: sessao.inicio, fim: fimIso })
+  await db.transaction('rw', [db.sessions, db.tasks, db.groupItems], async () => {
+    const sessao = await db.sessions.get(id)
+    const donoId = sessao?.itemId ?? sessao?.tarefaId
+    if (!sessao || !donoId) return
+    const momento = agora()
+    const abertas = await listarSessoesAbertasDe(donoId)
+    await db.sessions.bulkPut(
+      abertas.map((aberta) => ({
+        ...aberta,
+        fim: fimIso > aberta.inicio ? fimIso : aberta.inicio,
+        atualizadoEm: momento,
+      })),
+    )
+    await desligarSeNadaAberto(sessao, momento)
+  })
 }
 
 /** Exclui uma sessão individual. Se ela estava aberta, também desliga `emAndamento` do alvo. */
@@ -1580,26 +1776,20 @@ export async function excluirSessao(id: string): Promise<void> {
     if (!sessao) return
     const momento = agora()
     await db.sessions.delete(id)
-    if (sessao.fim === undefined) {
-      if (sessao.tarefaId) {
-        await db.tasks.update(sessao.tarefaId, { ...SEM_ANDAMENTO, atualizadoEm: momento })
-      }
-      if (sessao.itemId) {
-        await db.groupItems.update(sessao.itemId, { ...SEM_ANDAMENTO, atualizadoEm: momento })
-      }
-    }
+    if (sessao.fim === undefined) await desligarSeNadaAberto(sessao, momento)
   })
 }
 
 /** Carrega todas as tabelas necessárias para montar o relatório de tempo. */
 export async function carregarDadosDeTempo(): Promise<DadosDeTempo> {
-  const [sessoes, tarefas, itens, cards, series, categorias] = await Promise.all([
+  const [sessoes, tarefas, itens, cards, series, categorias, subetapas] = await Promise.all([
     db.sessions.toArray(),
     db.tasks.toArray(),
     db.groupItems.toArray(),
     db.groupCards.toArray(),
     db.groupSeries.toArray(),
     db.categories.toArray(),
+    db.subtasks.toArray(),
   ])
-  return { sessoes, tarefas, itens, cards, series, categorias }
+  return { sessoes, tarefas, itens, cards, series, categorias, subetapas }
 }

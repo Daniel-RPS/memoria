@@ -20,6 +20,11 @@ import {
   caminhoDoSetor,
   posicaoDoBotao,
 } from '@/app/roda-da-barra/geometria-da-roda'
+import {
+  focarPrimeiroSetor,
+  moverFocoNoMenu,
+  useFecharAoApertarFora,
+} from '@/app/roda-da-barra/navegacao-do-menu'
 import { SeletorTemaDaRoda } from '@/app/roda-da-barra/seletor-tema-da-roda'
 import type { OrigemDaRoda } from '@/app/roda-da-barra/use-roda-da-barra'
 
@@ -112,7 +117,7 @@ export function RodaDaBarra({
   // Pelo teclado, o foco vai ao primeiro setor assim que a roda aparece.
   useEffect(() => {
     if (origem !== 'teclado' || !posicao) return
-    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus()
+    focarPrimeiroSetor(menuRef.current)
   }, [origem, posicao])
 
   useEffect(() => {
@@ -120,19 +125,7 @@ export function RodaDaBarra({
   }, [isTemaAberto, onTravar])
   useEffect(() => () => onTravar(false), [onTravar])
 
-  // Clicar fora (da roda e do item que a abriu) fecha.
-  useEffect(() => {
-    function handleApertarFora(evento: PointerEvent) {
-      const alvo = evento.target as Node
-      const isNoMenuMobile =
-        alvo instanceof Element && alvo.closest('[data-menu-mobile-da-barra]') !== null
-      if (caixaRef.current?.contains(alvo) || ancoraRef.current?.contains(alvo) || isNoMenuMobile)
-        return
-      onFechar(false)
-    }
-    document.addEventListener('pointerdown', handleApertarFora)
-    return () => document.removeEventListener('pointerdown', handleApertarFora)
-  }, [ancoraRef, onFechar])
+  useFecharAoApertarFora(caixaRef, ancoraRef, onFechar)
 
   function handleEscolher(setor: SetorDaRoda) {
     if (setor.isTema) {
@@ -161,22 +154,7 @@ export function RodaDaBarra({
 
   /** Setas percorrem os setores de cima para baixo (↓/→ avança, ↑/← volta); Home/End às pontas. */
   function handleSetas(evento: KeyboardEvent<HTMLDivElement>) {
-    const botoes = [
-      ...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? []),
-    ]
-    const atual = botoes.indexOf(document.activeElement as HTMLElement)
-    const total = botoes.length
-    const proximo = {
-      ArrowDown: atual + 1,
-      ArrowRight: atual + 1,
-      ArrowUp: atual - 1,
-      ArrowLeft: atual - 1,
-      Home: 0,
-      End: total - 1,
-    }[evento.key]
-    if (proximo === undefined || total === 0) return
-    evento.preventDefault()
-    botoes[(proximo + total) % total]?.focus()
+    if (moverFocoNoMenu(menuRef.current, evento.key)) evento.preventDefault()
   }
 
   // O foco saiu da roda (Tab) para fora dela e do item: fecha.
@@ -203,7 +181,7 @@ export function RodaDaBarra({
       onKeyDown={handleTeclaNaCaixa}
       onBlur={handlePerderFoco}
       style={{ top: posicao.top, left: posicao.left, paddingLeft: posicao.ponte }}
-      className="fixed z-50 max-sm:hidden"
+      className="fixed z-50"
     >
       <div className="relative origin-left animate-[roda-entrar_160ms_cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none">
         <div

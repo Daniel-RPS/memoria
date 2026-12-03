@@ -27,6 +27,7 @@ import {
   editarSessao,
   excluirSessao,
   formatarDuracao,
+  formatarTempoGasto,
   type CategoriaComTarefas,
   type SessaoNoPeriodo,
 } from '@/domain/tempo'
@@ -212,6 +213,24 @@ export function ListaTarefasTempo({ categorias, isFiltrando = false }: ListaTare
                           </span>
                         </div>
 
+                        {tarefa.porSubetapa && (
+                          <ul
+                            aria-label={`Tempo por subetapa de ${tarefa.titulo}`}
+                            className="mt-1.5 grid gap-0.5 pl-2 text-xs text-grafite tabular-nums"
+                          >
+                            {tarefa.porSubetapa.map((linha) => (
+                              <li key={linha.id ?? '__geral__'}>
+                                {linha.titulo} · {formatarTempoGasto(linha.tempoMs)}
+                              </li>
+                            ))}
+                            {tarefa.isSimultaneo && (
+                              <li className="text-grafite/80">
+                                Subetapas ao mesmo tempo em parte do período
+                              </li>
+                            )}
+                          </ul>
+                        )}
+
                         {/* Sessões da tarefa */}
                         <ul
                           aria-label={`Sessões de ${tarefa.titulo}`}
@@ -257,6 +276,9 @@ export function ListaTarefasTempo({ categorias, isFiltrando = false }: ListaTare
                                   >
                                     {formatarDuracao(sessao.duracaoNoPeriodoMs)}
                                   </span>
+                                  {sessao.subetapa && (
+                                    <span className="text-grafite">{sessao.subetapa.titulo}</span>
+                                  )}
                                 </div>
 
                                 <div className="flex items-center gap-1">

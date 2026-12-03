@@ -19,6 +19,7 @@ import { progressoSubtarefas } from '@/lib/tarefas'
 import { diaCurto, isPendenteDeAntes } from '@/lib/grupos'
 import { useDataDoDestino } from '@/features/dia/hooks/contexto-extras'
 import { useAcoesGrupo } from '@/features/dia/hooks/use-acoes-grupo'
+import { useAbrirPopupSubetapas } from '@/features/dia/hooks/contexto-popup-subetapas'
 import { useSelecaoDaFolha } from '@/features/dia/hooks/use-selecao'
 import { BotaoProgresso } from '@/features/dia/components/botao-progresso'
 import { ListaSubtarefas } from '@/features/dia/components/lista-subtarefas'
@@ -53,6 +54,7 @@ function LinhaItemComponent({ item, data, hoje, alca, variant = 'line' }: LinhaI
   const progresso = progressoSubtarefas(subetapas)
   const idPainel = `subetapas-${item.id}`
   const { isSelecionando, selecionados, alternar } = useSelecaoDaFolha()
+  const abrirPopup = useAbrirPopupSubetapas()
   const dataDestino = useDataDoDestino(item.transferidoParaCardId)
   const isPendente = item.status === 'pendente'
   const isConcluido = item.status === 'concluido'
@@ -69,6 +71,10 @@ function LinhaItemComponent({ item, data, hoje, alca, variant = 'line' }: LinhaI
   }
 
   function handleAdicionarSubetapa() {
+    if (variant === 'card') {
+      abrirPopup({ tipo: 'item', registro: item }, { isFocandoNova: true })
+      return
+    }
     setIsSubetapasAbertas(true)
     setIsFocandoNovaSubetapa(true)
   }
@@ -215,30 +221,12 @@ function LinhaItemComponent({ item, data, hoje, alca, variant = 'line' }: LinhaI
             <BotaoProgresso
               progresso={progresso}
               tituloTarefa={item.titulo}
-              isAberto={isSubetapasAbertas}
-              idPainel={idPainel}
-              onAlternar={handleAlternarSubetapas}
+              abrePopupDe={item.id}
+              onAlternar={() => abrirPopup({ tipo: 'item', registro: item })}
               isCompacto
             />
           )}
         </div>
-
-        {/* Subetapas expandidas no próprio cartão */}
-        {isSubetapasAbertas && (
-          <div
-            id={idPainel}
-            data-no-drag=""
-            data-sem-arrasto=""
-            className="mt-2 border-t border-pauta/60 pt-2"
-          >
-            <ListaSubtarefas
-              dono={item}
-              subtarefas={subetapas}
-              isFocandoNovaSubtarefa={isFocandoNovaSubetapa}
-              onFechar={() => setIsSubetapasAbertas(false)}
-            />
-          </div>
-        )}
       </div>
     )
   }

@@ -10,6 +10,11 @@ export function proximaOrdemDeSubetapa(irmas: Pick<Subtask, 'ordem'>[]) {
   return Math.max(0, ...irmas.map((subetapa) => subetapa.ordem)) + 1
 }
 
+/** Identidade que sobrevive à cópia entre dias: é o que as sessões de tempo guardam. */
+export function identidadeDaSubetapa(subetapa: Pick<Subtask, 'id' | 'origemId'>) {
+  return subetapa.origemId ?? subetapa.id
+}
+
 /**
  * Copia as subetapas para um dono novo (item levado a outro dia): ids novos, mesma ordem e
  * mesmo estado, então as concluídas continuam marcadas.
@@ -24,6 +29,7 @@ export function copiarSubetapas(
     .sort((a, b) => a.ordem - b.ordem)
     .map((subetapa) => ({
       id: novoId(),
+      origemId: identidadeDaSubetapa(subetapa),
       taskId: novoDonoId,
       titulo: subetapa.titulo,
       concluida: subetapa.concluida,

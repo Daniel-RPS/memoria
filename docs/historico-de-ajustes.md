@@ -80,3 +80,9 @@ Fases 1 a 8 concluídas: app completo para o uso planejado. Mudanças agora são
 - 25/11/2026: grupos da navegação lateral abrem destinos em lista para baixo em telas estreitas; a roda permanece em telas maiores.
 - Ajuste 26/11/2026: ação “Notificar” nos menus do Dia passa a abrir as opções de aviso depois do fechamento do menu, para tarefas soltas e itens de grupo
 - Ajuste 27/11/2026: **Cofre de senhas** (`/cofre`, substituindo "Em breve" em Ajustes): criptografia AES-GCM + PBKDF2 com senha mestra em memória, cards expansíveis, ocultação/revelação e cópia, banco v18 e backup formato 19 — **Faça backup antes de publicar esta versão**
+- Ajuste 03/12/2026: **tempo nas subetapas** (sessões da própria tarefa com `subetapaId`; ligar/parar no ⋯ da subetapa no Dia; detalhamento em Dados), banco v20 e backup formato 21 — **Faça backup antes de publicar esta versão**
+  Total por tarefa e gráficos não mudam a conta; "Tempo gasto" dos menus ⋯ passou ao formato "3h 03".
+- Ajuste 03/12/2026: várias subetapas da mesma tarefa em andamento ao mesmo tempo; a tarefa conta o tempo real (sem dobrar em Dados e no CSV).
+  Aviso de sessão longa segue um por tarefa e "Ajustar…" fecha todas as sessões abertas; sem mudança no banco.
+- Ajuste 03/12/2026: no modo **Cartões** do Dia, o contador de subetapas ("14/18 ›") abre um **popup** com a tarefa e todas as subetapas; o cartão fica sempre compacto.
+  Lista, Colunas e Semana continuam expandindo na linha; sem mudança no banco. E2E em `e2e/popup-subetapas.spec.ts`.

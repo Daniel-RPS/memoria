@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Subtask } from '@/db/types'
+import type { GroupItem, Subtask, Task } from '@/db/types'
 import { useAcoesSubtarefa } from '@/features/dia/hooks/use-acoes-subtarefa'
 import { CampoNovoItem } from '@/components/campo-novo-item'
 import { ItemSubtarefa } from '@/features/dia/components/item-subtarefa'
@@ -10,14 +10,16 @@ import { useSelecaoDaFolha } from '@/features/dia/hooks/use-selecao'
 
 interface ListaSubtarefasProps {
   /** Tarefa solta ou item de grupo dono das subetapas. */
-  dono: { id: string; titulo: string }
+  dono: { id: string; titulo: string; status: Task['status'] | GroupItem['status'] }
   subtarefas: Subtask[]
   /** Foca "Nova subetapa" ao abrir (vindo de "Adicionar subetapa" no menu). */
   isFocandoNovaSubtarefa: boolean
-  /** Fecha o painel: campo vazio sem subetapas, ou Esc no campo vazio. */
-  onFechar: () => void
+  /** Fecha o painel: campo vazio sem subetapas, ou Esc no campo vazio (no popup não há painel). */
+  onFechar?: () => void
   /** Semana: tipografia menor. */
   isCompacto?: boolean
+  /** Popup do modo Cartões: campo fixo acima da lista, e só a lista rola. */
+  isCampoNoTopo?: boolean
 }
 
 /**
@@ -31,6 +33,7 @@ export function ListaSubtarefas({
   isFocandoNovaSubtarefa,
   onFechar,
   isCompacto = false,
+  isCampoNoTopo = false,
 }: ListaSubtarefasProps) {
   const { criarSubtarefa, criarSubtarefas, excluirSubtarefa, reordenarSubtarefa } =
     useAcoesSubtarefa()
@@ -49,39 +52,56 @@ export function ListaSubtarefas({
     await excluirSubtarefa(subtarefa.id)
   }
 
+  const campo = (
+    <CampoNovoItem
+      rotulo={isCampoNoTopo ? 'Adicionar subetapa' : 'Nova subetapa'}
+      tamanho="compacto"
+      autoFocus={isFocandoNovaSubtarefa}
+      onSairVazio={subtarefas.length === 0 ? onFechar : undefined}
+      onSairComEsc={onFechar}
+      onApagarVazio={ultima ? () => setIdEmEdicao(ultima.id) : undefined}
+      onCriar={(titulo) => criarSubtarefa({ taskId: dono.id, titulo })}
+      onColarVarias={(titulos) => criarSubtarefas(dono.id, titulos)}
+    />
+  )
+  const lista = (
+    <ListaOrdenavel
+      itens={subtarefas}
+      rotulo={`Subetapas de ${dono.titulo}`}
+      onReordenar={reordenarSubtarefa}
+      idsSelecionados={idsSelecionados}
+      onReordenarLote={async (idsEmOrdem, movidos) =>
+        avisarLote([await reordenarSubetapasEmLote(idsEmOrdem, movidos)], 'subetapa', 'subetapas')
+      }
+      renderItem={(subtarefa) => (
+        <ItemSubtarefa
+          key={subtarefa.id}
+          subtarefa={subtarefa}
+          isDonoPendente={dono.status === 'pendente'}
+          isEditando={idEmEdicao === subtarefa.id}
+          onMudarEdicao={(isEditando) => setIdEmEdicao(isEditando ? subtarefa.id : null)}
+          onApagarVazio={() => void handleApagarVazia(subtarefa)}
+          isCompacto={isCompacto}
+        />
+      )}
+    />
+  )
+
+  if (isCampoNoTopo) {
+    return (
+      <div data-no-drag="" data-sem-arrasto="" className="flex min-h-0 flex-1 flex-col">
+        <div className="shrink-0 border-b border-pauta pr-3 pl-[2.125rem]">{campo}</div>
+        <div data-rolagem-subetapas="" className="min-h-0 flex-1 overflow-y-auto px-1.5 py-1.5">
+          {lista}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div data-no-drag="" data-sem-arrasto="">
-      <ListaOrdenavel
-        itens={subtarefas}
-        rotulo={`Subetapas de ${dono.titulo}`}
-        onReordenar={reordenarSubtarefa}
-        idsSelecionados={idsSelecionados}
-        onReordenarLote={async (idsEmOrdem, movidos) =>
-          avisarLote([await reordenarSubetapasEmLote(idsEmOrdem, movidos)], 'subetapa', 'subetapas')
-        }
-        renderItem={(subtarefa) => (
-          <ItemSubtarefa
-            key={subtarefa.id}
-            subtarefa={subtarefa}
-            isEditando={idEmEdicao === subtarefa.id}
-            onMudarEdicao={(isEditando) => setIdEmEdicao(isEditando ? subtarefa.id : null)}
-            onApagarVazio={() => void handleApagarVazia(subtarefa)}
-            isCompacto={isCompacto}
-          />
-        )}
-      />
-      <div className="pl-7">
-        <CampoNovoItem
-          rotulo="Nova subetapa"
-          tamanho="compacto"
-          autoFocus={isFocandoNovaSubtarefa}
-          onSairVazio={subtarefas.length === 0 ? onFechar : undefined}
-          onSairComEsc={onFechar}
-          onApagarVazio={ultima ? () => setIdEmEdicao(ultima.id) : undefined}
-          onCriar={(titulo) => criarSubtarefa({ taskId: dono.id, titulo })}
-          onColarVarias={(titulos) => criarSubtarefas(dono.id, titulos)}
-        />
-      </div>
+      {lista}
+      <div className="pl-7">{campo}</div>
     </div>
   )
 }

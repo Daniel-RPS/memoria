@@ -3,6 +3,7 @@ import {
   anexoDoArquivo,
   anexoParaArquivo,
   FORMATO_ATUAL,
+  isBackupAnteriorAoCofre,
   MARCA_DO_APP,
   NOMES_DAS_TABELAS,
   type Backup,
@@ -46,12 +47,19 @@ export async function exportarDados(): Promise<Backup> {
 
 /**
  * Substitui TODOS os dados pelos do backup, numa transação única:
- * se algo falhar, os dados atuais ficam intactos.
+ * se algo falhar, os dados atuais ficam intactos. Backup anterior ao Cofre mantém o Cofre atual.
+ * O Cofre só continua desbloqueado se for o mesmo (mesmo salt); outro pede a senha dele.
  */
 export async function importarDados(backup: Backup) {
   const { tabelas } = backup
   const anexos = tabelas.attachments.map(anexoDoArquivo)
   await db.transaction('rw', db.tables, async () => {
+    const isManterCofre = isBackupAnteriorAoCofre(backup)
+    const vaultMeta = isManterCofre ? await db.vaultMeta.toArray() : tabelas.vaultMeta
+    const vaultEntries = isManterCofre ? await db.vaultEntries.toArray() : tabelas.vaultEntries
+    const sessoesDoCofre = (await db.vaultSession.toArray()).filter((sessao) =>
+      vaultMeta.some((meta) => meta.salt === sessao.salt),
+    )
     await Promise.all(db.tables.map((tabela) => tabela.clear()))
     await db.categories.bulkAdd(tabelas.categories)
     await db.tasks.bulkAdd(tabelas.tasks)
@@ -65,8 +73,9 @@ export async function importarDados(backup: Backup) {
     await db.sessions.bulkAdd(tabelas.sessions)
     await db.lembretes.bulkAdd(tabelas.lembretes)
     await db.adiamentos.bulkAdd(tabelas.adiamentos)
-    await db.vaultMeta.bulkAdd(tabelas.vaultMeta)
-    await db.vaultEntries.bulkAdd(tabelas.vaultEntries)
+    await db.vaultMeta.bulkAdd(vaultMeta)
+    await db.vaultEntries.bulkAdd(vaultEntries)
+    await db.vaultSession.bulkAdd(sessoesDoCofre)
   })
 }
 

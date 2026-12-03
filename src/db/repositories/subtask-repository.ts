@@ -1,8 +1,13 @@
 import { db } from '@/db/database'
 import type { GroupItem, Subtask, Task, TimeSession } from '@/db/types'
 import { agora, gravarNovaPosicao } from '@/db/repositories/ordenacao'
-import { fecharSessoesAbertasDe, restaurarSessoes } from '@/domain/tempo'
-import { efeitoNoDono, proximaOrdemDeSubetapa } from '@/domain/subetapas'
+import { pararSeSubetapaLigada } from '@/db/repositories/andamento-repository'
+import {
+  desvincularSessoesDaSubetapa,
+  fecharSessoesAbertasDe,
+  restaurarSessoes,
+} from '@/domain/tempo'
+import { efeitoNoDono, identidadeDaSubetapa, proximaOrdemDeSubetapa } from '@/domain/subetapas'
 import { SEM_PRIORIDADE } from '@/domain/prioridade'
 import { SEM_ANDAMENTO } from '@/lib/andamento'
 
@@ -57,8 +62,16 @@ export async function renomearSubtarefa(id: string, titulo: string) {
   await db.subtasks.update(id, { titulo: titulo.trim(), atualizadoEm: agora() })
 }
 
+/** O tempo medido nela continua na tarefa como tempo geral; se estava ligada, para. */
 export async function excluirSubtarefa(id: string) {
-  await db.subtasks.delete(id)
+  await db.transaction('rw', [db.subtasks, db.tasks, db.groupItems, db.sessions], async () => {
+    const subetapa = await db.subtasks.get(id)
+    if (!subetapa) return
+    const momento = agora()
+    await pararSeSubetapaLigada(subetapa, momento)
+    await desvincularSessoesDaSubetapa(identidadeDaSubetapa(subetapa), momento)
+    await db.subtasks.delete(id)
+  })
 }
 
 /** Grava a nova posição de `idMovido` entre as subetapas do dono (`idsEmOrdem` já reordenado). */
@@ -118,7 +131,9 @@ export async function definirConclusaoSubtarefa(
       const irmas = await db.subtasks.where('taskId').equals(subetapa.taskId).toArray()
       const efeito = efeitoNoDono(concluida, irmas, estadoDoDono(dono))
       const anterior = { subetapa, dono }
-      let sessoesFechadas: TimeSession[] = []
+      let sessoesFechadas: TimeSession[] = concluida
+        ? await pararSeSubetapaLigada(subetapa, momento)
+        : []
 
       if (efeito === 'concluir') {
         if (dono.tipo === 'tarefa') {
@@ -130,7 +145,9 @@ export async function definirConclusaoSubtarefa(
             ...SEM_ANDAMENTO,
             ...SEM_PRIORIDADE,
           })
-          sessoesFechadas = await fecharSessoesAbertasDe({ tarefas: [dono.registro.id] }, momento)
+          sessoesFechadas = sessoesFechadas.concat(
+            await fecharSessoesAbertasDe({ tarefas: [dono.registro.id] }, momento),
+          )
         } else {
           await db.groupItems.update(dono.registro.id, {
             status: 'concluido',
@@ -140,9 +157,11 @@ export async function definirConclusaoSubtarefa(
             ...SEM_ANDAMENTO,
             ...SEM_PRIORIDADE,
           })
-          sessoesFechadas = await fecharSessoesAbertasDe(
-            { itens: [dono.registro.id], cadeias: [dono.registro.cadeiaId] },
-            momento,
+          sessoesFechadas = sessoesFechadas.concat(
+            await fecharSessoesAbertasDe(
+              { itens: [dono.registro.id], cadeias: [dono.registro.cadeiaId] },
+              momento,
+            ),
           )
         }
       } else if (efeito === 'reabrir') {

@@ -5,7 +5,6 @@ import { BarraLateral } from '@/app/barra-lateral'
 import { AplicadorDoTema, AvisosDoApp, FundoDaAparencia } from '@/app/tema-do-layout'
 import { useBarraRecolhida } from '@/app/use-barra-recolhida'
 import { ProvedorPainelNotas } from '@/components/notas/provedor-painel-notas'
-import { ProvedorCofre } from '@/features/cofre/provedor-cofre'
 import { AvisoSessaoLonga } from '@/components/aviso-sessao-longa'
 import { useViradaDoDia } from '@/hooks/use-virada-do-dia'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -44,25 +43,23 @@ export function LayoutApp() {
 
   return (
     <TooltipProvider delayDuration={300}>
-      <ProvedorCofre>
-        <ProvedorPainelNotas>
-          <ProvedorDeLembretes>
-            <AplicadorDoTema />
-            <FundoDaAparencia />
-            {/* Sem cor de fundo própria: a névoa fica no <html>, com o fundo decorativo por cima. */}
-            <div className="flex min-h-dvh">
-              <BarraLateral isRecolhida={isRecolhida} onAlternarRecolhida={handleAlternar} />
-              <main className="min-w-0 flex-1">
-                <div className={cn('mx-auto px-4 pt-8 pb-16 sm:px-8', largura)}>
-                  <Outlet />
-                </div>
-              </main>
-            </div>
-            <AvisoSessaoLonga />
-            <AvisosDoApp />
-          </ProvedorDeLembretes>
-        </ProvedorPainelNotas>
-      </ProvedorCofre>
+      <ProvedorPainelNotas>
+        <ProvedorDeLembretes>
+          <AplicadorDoTema />
+          <FundoDaAparencia />
+          {/* Sem cor de fundo própria: a névoa fica no <html>, com o fundo decorativo por cima. */}
+          <div className="flex min-h-dvh">
+            <BarraLateral isRecolhida={isRecolhida} onAlternarRecolhida={handleAlternar} />
+            <main className="min-w-0 flex-1">
+              <div className={cn('mx-auto px-4 pt-8 pb-16 sm:px-8', largura)}>
+                <Outlet />
+              </div>
+            </main>
+          </div>
+          <AvisoSessaoLonga />
+          <AvisosDoApp />
+        </ProvedorDeLembretes>
+      </ProvedorPainelNotas>
     </TooltipProvider>
   )
 }

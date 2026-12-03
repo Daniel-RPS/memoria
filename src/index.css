@@ -264,6 +264,20 @@
   background-color: color-mix(in oklab, var(--nevoa) 55%, transparent);
 }
 
+/* Popup de subetapas (modo Cartões): fundo mais escuro e aviso com "Desfazer" ainda clicável. */
+[data-slot='dialog-overlay']:has(+ [data-popup-subetapas]) {
+  background-color: rgb(0 0 0 / 45%);
+}
+body:has([data-popup-subetapas]) [data-sonner-toast] {
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-popup-subetapas],
+  [data-slot='dialog-overlay']:has(+ [data-popup-subetapas]) {
+    animation: none !important;
+  }
+}
+
 /*
  * Fundo do app (`FundoDoApp`): camada fixa atrás de tudo, sem ponteiro. "aurora" (padrão):
  * três manchas de luz que derivam devagar, com grão leve; "pontos": grade de pontos estática

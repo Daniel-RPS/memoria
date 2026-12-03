@@ -15,6 +15,7 @@ import { diasPendente, progressoSubtarefas, textoDiasPendente } from '@/lib/tare
 import { useCategoriasDoContexto } from '@/hooks/contexto-categorias'
 import { useAcoesTarefa } from '@/features/dia/hooks/use-acoes-tarefa'
 import { useExtrasDaTarefa } from '@/features/dia/hooks/contexto-extras'
+import { useAbrirPopupSubetapas } from '@/features/dia/hooks/contexto-popup-subetapas'
 import { useSelecaoDaFolha } from '@/features/dia/hooks/use-selecao'
 import { BotaoProgresso } from '@/features/dia/components/botao-progresso'
 import { ListaSubtarefas } from '@/features/dia/components/lista-subtarefas'
@@ -61,6 +62,7 @@ function LinhaTarefaComponent({
   const idPainel = `subtarefas-${tarefa.id}`
   const idPainelAnexos = `anexos-${tarefa.id}`
   const { isSelecionando, selecionados, alternar } = useSelecaoDaFolha()
+  const abrirPopup = useAbrirPopupSubetapas()
   const isSelecionavel = isSelecionando && !isConcluida
   const isSelecionada = !isConcluida && selecionados.has(tarefa.id)
 
@@ -70,6 +72,10 @@ function LinhaTarefaComponent({
   }
 
   function handleAdicionarSubtarefa() {
+    if (variant === 'card') {
+      abrirPopup({ tipo: 'tarefa', registro: tarefa }, { isFocandoNova: true })
+      return
+    }
     setIsSubtarefasAbertas(true)
     setIsFocandoNovaSubtarefa(true)
   }
@@ -225,9 +231,8 @@ function LinhaTarefaComponent({
             <BotaoProgresso
               progresso={progresso}
               tituloTarefa={tarefa.titulo}
-              isAberto={isSubtarefasAbertas}
-              idPainel={idPainel}
-              onAlternar={handleAlternarSubtarefas}
+              abrePopupDe={tarefa.id}
+              onAlternar={() => abrirPopup({ tipo: 'tarefa', registro: tarefa })}
               isCompacto
             />
           )}
@@ -261,7 +266,7 @@ function LinhaTarefaComponent({
           </div>
         )}
 
-        {/* Painéis expandidos dentro do cartão */}
+        {/* Anexos abertos dentro do cartão (as subetapas abrem no popup) */}
         {isAnexosAbertos && (
           <div
             id={idPainelAnexos}
@@ -272,21 +277,6 @@ function LinhaTarefaComponent({
             <PainelAnexos
               dono={{ tipo: 'task', id: tarefa.id }}
               descricaoDono={`da tarefa ${tarefa.titulo}`}
-            />
-          </div>
-        )}
-        {isSubtarefasAbertas && (
-          <div
-            id={idPainel}
-            data-no-drag=""
-            data-sem-arrasto=""
-            className="mt-2 border-t border-pauta/60 pt-2"
-          >
-            <ListaSubtarefas
-              dono={tarefa}
-              subtarefas={subtarefas}
-              isFocandoNovaSubtarefa={isFocandoNovaSubtarefa}
-              onFechar={() => setIsSubtarefasAbertas(false)}
             />
           </div>
         )}
