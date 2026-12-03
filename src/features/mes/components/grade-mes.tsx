@@ -154,6 +154,10 @@ export function GradeMes({ inicioDoMes, semanas, tarefas, grupos, hoje }: GradeM
                 hoje={hoje}
                 inicioDoMes={inicioDoMes}
                 pendentes={pendentes}
+                gruposParaEscolher={gruposDoDia.map(({ card, serie }) => ({
+                  id: card.id,
+                  titulo: serie.titulo,
+                }))}
                 gruposComPendentes={gruposDoDia.filter(podeCopiarGrupo)}
                 quantidadePendentes={
                   pendentes.length +

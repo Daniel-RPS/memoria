@@ -4,12 +4,15 @@ import { useAcoesTarefa } from '@/features/dia/hooks/use-acoes-tarefa'
 
 interface NovaTarefaProps {
   data: DataLocal
+  idFormulario?: string
+  /** Criação única em diálogo, com título independente do rascunho do Dia. */
+  onCriada?: () => void
   /** Chamado quando o campo perde o foco vazio (volta ao botão "+ Nova tarefa"). */
   onFechar?: () => void
 }
 
 /** Linha em branco da seção "Tarefas soltas": cria com Enter e continua pronta para a próxima. */
-export function NovaTarefa({ data, onFechar }: NovaTarefaProps) {
+export function NovaTarefa({ data, idFormulario, onCriada, onFechar }: NovaTarefaProps) {
   const { criarTarefa } = useAcoesTarefa()
 
   return (
@@ -17,11 +20,15 @@ export function NovaTarefa({ data, onFechar }: NovaTarefaProps) {
       <span className="w-5 shrink-0" />
       <div className="min-w-0 flex-1 pl-2">
         <CampoNovoItem
+          idFormulario={idFormulario}
           rotulo="Nova tarefa"
           autoFocus
-          chaveRascunho={`nova-tarefa:${data}`}
+          chaveRascunho={onCriada ? undefined : `nova-tarefa:${data}`}
           onSairVazio={onFechar}
-          onCriar={(titulo) => criarTarefa({ titulo, data })}
+          onCriar={async (titulo) => {
+            await criarTarefa({ titulo, data })
+            onCriada?.()
+          }}
         />
       </div>
     </div>

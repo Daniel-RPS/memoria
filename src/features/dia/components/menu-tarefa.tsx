@@ -50,12 +50,14 @@ import { useMoverTarefas } from '@/hooks/use-mover-tarefas'
 import { usePrioridade } from '@/hooks/use-prioridade'
 import { podeMarcarAndamento } from '@/domain/andamento'
 import { useAcoesTarefa } from '@/features/dia/hooks/use-acoes-tarefa'
-import { useGruposDoDia } from '@/features/dia/hooks/contexto-extras'
+import { useGruposDoDia, type GrupoParaEscolher } from '@/features/dia/hooks/contexto-extras'
 
 interface MenuTarefaProps {
   menu: EstadoMenuDeAcoes
   tarefa: Task
   hoje: DataLocal
+  isSomenteContexto?: boolean
+  gruposDoDia?: GrupoParaEscolher[]
   onRenomear: () => void
   onAdicionarSubtarefa: () => void
   onAbrirAnexos: () => void
@@ -73,6 +75,8 @@ export function MenuTarefa({
   menu,
   tarefa,
   hoje,
+  isSomenteContexto = false,
+  gruposDoDia: gruposDaTela,
   onRenomear,
   onAdicionarSubtarefa,
   onAbrirAnexos,
@@ -82,7 +86,8 @@ export function MenuTarefa({
   const totalAvisos = useLembretesDe(tarefa.id).length
   const { excluirTarefa, definirCategoria, colocarNoGrupo } = useAcoesTarefa()
   const { arquivarComAviso } = useAcoesDeArquivo()
-  const gruposDoDia = useGruposDoDia()
+  const gruposDoContexto = useGruposDoDia()
+  const gruposDoDia = gruposDaTela ?? gruposDoContexto
   const { mover, adiar } = useMoverTarefas()
   const { marcarEmAndamento, pararAndamento } = useAndamento()
   const { marcarPrioridade, tirarPrioridade } = usePrioridade()
@@ -100,17 +105,20 @@ export function MenuTarefa({
   return (
     <>
       <MenuDeAcoes menu={menu}>
-        <GatilhoMenuDeAcoes asChild>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={`Mais ações para ${tarefa.titulo}`}
-            className="text-grafite opacity-0 group-hover/linha:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
-          >
-            <MoreHorizontal />
-          </Button>
-        </GatilhoMenuDeAcoes>
+        {!isSomenteContexto && (
+          <GatilhoMenuDeAcoes asChild>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Mais ações para ${tarefa.titulo}`}
+              className="text-grafite opacity-0 group-hover/linha:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
+            >
+              <MoreHorizontal />
+            </Button>
+          </GatilhoMenuDeAcoes>
+        )}
         <ConteudoMenuDeAcoes
+          aria-label={isSomenteContexto ? `Ações de ${tarefa.titulo}` : undefined}
           align="end"
           collisionPadding={8}
           // Botão pequeno: o menu tem largura própria, não a do botão.

@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { useHoje } from '@/hooks/use-hoje'
@@ -8,6 +9,8 @@ import { mesesDoAno, resumirPorDia } from '@/lib/calendario'
 import { itensParaResumo } from '@/lib/grupos'
 import { LegendaAno } from '@/features/ano/components/legenda-ano'
 import { MiniMes } from '@/features/ano/components/mini-mes'
+import { DialogoNovaTarefa } from '@/features/ano/components/dialogo-nova-tarefa'
+import type { DataLocal } from '@/db/types'
 
 const ANO_MINIMO = 1900
 const ANO_MAXIMO = 2999
@@ -28,6 +31,9 @@ export function AnoPage() {
 }
 
 function Ano({ ano, hoje }: { ano: number; hoje: string }) {
+  const [criacao, setCriacao] = useState<{ data: DataLocal; origem: HTMLAnchorElement } | null>(
+    null,
+  )
   const { tarefas, isCarregando } = useTarefasDoPeriodo(`${ano}-01-01`, `${ano}-12-31`)
   const { grupos, isCarregando: isCarregandoGrupos } = useGruposDoPeriodo(
     `${ano}-01-01`,
@@ -76,9 +82,23 @@ function Ano({ ano, hoje }: { ano: number; hoje: string }) {
       {!isCarregando && !isCarregandoGrupos && (
         <div className="mt-5 grid gap-x-8 gap-y-10 border-t-2 border-tinta pt-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {mesesDoAno(ano).map((inicio) => (
-            <MiniMes key={inicio} inicio={inicio} hoje={hoje} resumo={resumo} />
+            <MiniMes
+              key={inicio}
+              inicio={inicio}
+              hoje={hoje}
+              resumo={resumo}
+              onCriarTarefa={(data, origem) => setCriacao({ data, origem })}
+            />
           ))}
         </div>
+      )}
+      {criacao && (
+        <DialogoNovaTarefa
+          dataInicial={criacao.data}
+          hoje={hoje}
+          onFechar={() => setCriacao(null)}
+          onRestaurarFoco={() => criacao.origem.focus({ preventScroll: true })}
+        />
       )}
     </div>
   )

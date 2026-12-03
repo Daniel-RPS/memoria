@@ -11,6 +11,8 @@ import { lerRascunho } from '@/lib/rascunhos'
 import { useRascunho } from '@/hooks/use-rascunho'
 
 interface CampoNovoItemProps {
+  /** Identifica o formulário quando o botão de envio fica fora do campo. */
+  idFormulario?: string
   /** Texto do placeholder e nome acessível, ex.: "Nova tarefa". */
   rotulo: string
   /** Nome acessível mais específico, quando há vários campos iguais na tela. */
@@ -35,6 +37,7 @@ const esquemaRascunhoItem = z.string()
 
 /** Linha em branco que cria um item com Enter e continua pronta para o próximo. Esc limpa. */
 export function CampoNovoItem({
+  idFormulario,
   rotulo,
   nomeAcessivel,
   onCriar,
@@ -93,7 +96,7 @@ export function CampoNovoItem({
   }
 
   return (
-    <form onSubmit={handleSubmit(handleCriar)}>
+    <form id={idFormulario} onSubmit={handleSubmit(handleCriar)}>
       <label className={cn('flex items-center gap-2 pr-2', isCompacto ? 'min-h-9' : 'min-h-12')}>
         <Plus
           className={cn('shrink-0 text-grafite', isCompacto ? 'size-4' : 'size-5')}

@@ -10,6 +10,7 @@ import { isMesmoMes } from '@/lib/calendario'
 import { deDataLocal } from '@/lib/datas'
 import { pendentesDo, type GrupoDoDia } from '@/lib/grupos'
 import { ChipGrupoArrastavel, ChipTarefaArrastavel } from '@/features/mes/components/chip-tarefa'
+import type { GrupoParaEscolher } from '@/features/dia/hooks/contexto-extras'
 
 /** Prefixo do id da área de soltar de cada célula (o resto é a data). */
 export const PREFIXO_CELULA = 'celula:'
@@ -22,6 +23,7 @@ interface CelulaDiaProps {
   hoje: DataLocal
   inicioDoMes: DataLocal
   pendentes: Task[]
+  gruposParaEscolher: GrupoParaEscolher[]
   /** Cards com itens pendentes: um chip cada. */
   gruposComPendentes: GrupoDoDia[]
   /** Tarefas soltas e itens de grupo pendentes. */
@@ -43,6 +45,7 @@ export function CelulaDia({
   hoje,
   inicioDoMes,
   pendentes,
+  gruposParaEscolher,
   gruposComPendentes,
   quantidadePendentes,
   quantidadeConcluidas,
@@ -86,7 +89,12 @@ export function CelulaDia({
           .slice(0, MAXIMO_VISIVEL)
           .map((chip) =>
             chip.tipo === 'tarefa' ? (
-              <ChipTarefaArrastavel key={chip.tarefa.id} tarefa={chip.tarefa} hoje={hoje} />
+              <ChipTarefaArrastavel
+                key={chip.tarefa.id}
+                tarefa={chip.tarefa}
+                hoje={hoje}
+                gruposDoDia={gruposParaEscolher}
+              />
             ) : (
               <ChipGrupoArrastavel
                 key={chip.grupo.card.id}

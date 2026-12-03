@@ -67,7 +67,7 @@ interface FormularioHorarioProps {
   onFechar: () => void
 }
 
-function FormularioHorario({ alvo, horario, titulo, onFechar }: FormularioHorarioProps) {
+export function FormularioHorario({ alvo, horario, titulo, onFechar }: FormularioHorarioProps) {
   const { salvarHorario, removerHorario } = useHorario()
   return (
     <CampoDeHorario
