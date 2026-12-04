@@ -3,7 +3,7 @@ import { expandirGrupos } from './expandir-grupos.ts'
 
 /**
  * Subetapas em tarefas soltas e em itens de grupo: criar pelo menu, levar para outro dia (a cópia
- * leva todas, as concluídas ainda marcadas), conclusão automática pela última e reabertura ao
+ * leva só as pendentes; as feitas ficam no original), conclusão automática pela última e reabertura ao
  * desmarcar. Capturas em e2e/capturas/subetapas-<cenário>.png (claro e escuro).
  */
 
@@ -86,7 +86,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test.describe('subetapas', () => {
-  test('3 subetapas num item, marcar 1 e adiar o grupo: amanhã mostra 1/3 com a primeira riscada', async ({
+  test('3 subetapas num item, marcar 1 e adiar o grupo: amanhã mostra 0/2; a feita fica hoje', async ({
     page,
   }) => {
     await abrirDia(page)
@@ -108,31 +108,26 @@ test.describe('subetapas', () => {
 
     await abrirDia(page, AMANHA)
     const copia = itemDoGrupo(page, ITEM)
-    const botao = copia.getByRole('button', { name: `Subetapas de ${ITEM}: 1 de 3 concluídas` })
-    await expect(botao).toHaveText('1/3')
+    const botao = copia.getByRole('button', { name: `Subetapas de ${ITEM}: 0 de 2 concluídas` })
+    await expect(botao).toHaveText('0/2')
     await botao.click()
     const listaAmanha = copia.getByRole('list', { name: `Subetapas de ${ITEM}` })
-    await expect(
-      listaAmanha.getByRole('checkbox', { name: 'Desmarcar Ler enunciado' }),
-    ).toBeChecked()
-    await expect(
-      listaAmanha.getByRole('button', { name: 'Ler enunciado', exact: true }),
-    ).toHaveClass(/line-through/)
+    await expect(listaAmanha.getByRole('listitem')).toHaveCount(2)
     await expect(
       listaAmanha.getByRole('checkbox', { name: 'Concluir Montar caso' }),
     ).not.toBeChecked()
     await capturar(page, 'dia-amanha-claro')
 
-    // O original, hoje, ficou como estava (transferido, com as mesmas subetapas).
+    // O original, hoje, ficou transferido só com a subetapa feita.
     await abrirDia(page)
     await itemDoGrupo(page, ITEM)
-      .getByRole('button', { name: `Subetapas de ${ITEM}: 1 de 3 concluídas` })
+      .getByRole('button', { name: `Subetapas de ${ITEM}: 1 de 1 concluídas` })
       .click()
     await expect(
       itemDoGrupo(page, ITEM)
         .getByRole('list', { name: `Subetapas de ${ITEM}` })
         .getByRole('listitem'),
-    ).toHaveCount(3)
+    ).toHaveCount(1)
   })
 
   test('marcar as 3 conclui o item sozinho (aviso com Desfazer); desmarcar uma reabre', async ({

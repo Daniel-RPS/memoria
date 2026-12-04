@@ -8,6 +8,7 @@ import {
   isGrupoAberto,
   isSecaoRecolhida,
   lerLayoutDoDia,
+  podarEstadosDosCards,
   podarGrupos,
   serializarLayoutDoDia,
   type CartaoDoInicio,
@@ -38,7 +39,7 @@ function lerTexto() {
 }
 
 /** Lê o que está guardado AGORA, aplica a mudança e grava (duas telas não se atropelam). */
-function atualizar(mudar: (atual: LayoutDoDia) => LayoutDoDia) {
+export function atualizarLayoutDoDia(mudar: (atual: LayoutDoDia) => LayoutDoDia) {
   const atual = lerLayoutDoDia(lerTexto())
   const novo = mudar(atual)
   if (novo === atual) return
@@ -51,7 +52,12 @@ function atualizar(mudar: (atual: LayoutDoDia) => LayoutDoDia) {
 
 /** Esquece os grupos cujas séries não existem mais (função estável, sem estado de tela). */
 export function podarGruposEsquecidos(seriesExistentes: string[]) {
-  atualizar((atual) => podarGrupos(atual, seriesExistentes))
+  atualizarLayoutDoDia((atual) => podarGrupos(atual, seriesExistentes))
+}
+
+/** Esquece o estado próprio de cards (`${serieId}:${data}`) que não existem mais. */
+export function podarCardsEsquecidos(chavesExistentes: string[]) {
+  atualizarLayoutDoDia((atual) => podarEstadosDosCards(atual, chavesExistentes))
 }
 
 /**
@@ -65,12 +71,16 @@ export function useLayoutDoDia() {
   return {
     layout,
     isSecaoRecolhida: (secao: SecaoDoDia) => isSecaoRecolhida(layout, secao),
-    isGrupoAberto: (seriesId: string) => isGrupoAberto(layout, seriesId),
+    isGrupoAberto: (seriesId: string, chaveDoCard?: string) =>
+      isGrupoAberto(layout, seriesId, chaveDoCard),
     isCartaoRecolhido: (cartao: CartaoDoInicio) => isCartaoDoInicioRecolhido(layout, cartao),
-    handleAlternarSecao: (secao: SecaoDoDia) => atualizar((atual) => alternarSecao(atual, secao)),
-    handleDefinirGrupos: (seriesIds: string[], isAbrir: boolean) =>
-      atualizar((atual) => definirGruposAbertos(atual, seriesIds, isAbrir)),
+    handleAlternarSecao: (secao: SecaoDoDia) =>
+      atualizarLayoutDoDia((atual) => alternarSecao(atual, secao)),
+    handleDefinirGrupos: (seriesIds: string[], isAbrir: boolean, chavesDosCards?: string[]) =>
+      atualizarLayoutDoDia((atual) =>
+        definirGruposAbertos(atual, seriesIds, isAbrir, chavesDosCards),
+      ),
     handleAlternarCartao: (cartao: CartaoDoInicio) =>
-      atualizar((atual) => alternarCartaoDoInicio(atual, cartao)),
+      atualizarLayoutDoDia((atual) => alternarCartaoDoInicio(atual, cartao)),
   }
 }

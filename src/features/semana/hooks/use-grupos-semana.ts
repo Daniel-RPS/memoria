@@ -1,7 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { z } from 'zod'
-import { gravarPreferencia, lerPreferencia } from '@/app/preferencia-local'
 import { listarSeriesEDatasDosCards } from '@/db/repositories/group-repository'
 import type { DataLocal } from '@/db/types'
 import {
@@ -10,6 +8,7 @@ import {
   podarEstadosDeCards,
   resolveGroupExpanded,
 } from '@/domain/grupos-semana'
+import { atualizarCardsDaSemana, useCardsDaSemana } from '@/hooks/cards-da-semana'
 
 export interface CardIdentificado {
   serieId: string
@@ -28,33 +27,19 @@ export interface GruposSemanaContexto {
 
 export const ContextoGruposSemana = createContext<GruposSemanaContexto | null>(null)
 
-/** Escolhas do usuário (abrir/recolher) por card da Semana, `${serieId}:${data}` → aberto. */
-const CHAVE_CARDS_DA_SEMANA = 'memoria:semana:cards-abertos'
-const esquemaEstados = z.record(z.string(), z.boolean())
-
-function lerEstadosSalvos(): Record<string, boolean> {
-  const texto = lerPreferencia(CHAVE_CARDS_DA_SEMANA)
-  if (!texto) return {}
-  try {
-    const resultado = esquemaEstados.safeParse(JSON.parse(texto))
-    return resultado.success ? resultado.data : {}
-  } catch {
-    return {}
-  }
-}
-
 /**
  * Estado aberto/recolhido dos cards na Semana, por card (série + data):
  * a escolha do usuário fica salva no navegador e vale entre visitas, semanas e dias;
- * sem escolha, vale o padrão (aberto só hoje). A abertura automática ao soltar um item
- * num card recolhido vale só nesta visita e não é gravada.
+ * sem escolha, vale o padrão (aberto só hoje). A transferência de grupo grava "recolhido" no card
+ * de destino (`recolherGruposTransferidos`). A abertura automática ao soltar um item num card
+ * recolhido vale só nesta visita e não é gravada.
  */
 export function useGruposSemana(
   cards: CardIdentificado[],
   hoje: DataLocal,
   busca = '',
 ): GruposSemanaContexto {
-  const [salvos, setSalvos] = useState<Record<string, boolean>>(lerEstadosSalvos)
+  const salvos = useCardsDaSemana()
   const [automaticos, setAutomaticos] = useState<Record<string, boolean>>({})
   const [estadoDaBusca, setEstadoDaBusca] = useState({
     busca,
@@ -63,11 +48,12 @@ export function useGruposSemana(
   if (estadoDaBusca.busca !== busca) setEstadoDaBusca({ busca, abertos: {} })
   const cardsExistentes = useLiveQuery(() => listarSeriesEDatasDosCards(), [])
 
-  // Grava só as escolhas de cards que ainda existem (os apagados são esquecidos).
+  // Esquece as escolhas de cards que não existem mais.
   useEffect(() => {
-    const vivos = cardsExistentes ? podarEstadosDeCards(salvos, cardsExistentes) : salvos
-    gravarPreferencia(CHAVE_CARDS_DA_SEMANA, JSON.stringify(vivos))
-  }, [salvos, cardsExistentes])
+    if (cardsExistentes) {
+      atualizarCardsDaSemana((atuais) => podarEstadosDeCards(atuais, cardsExistentes))
+    }
+  }, [cardsExistentes])
 
   const isAberto = (serieId: string, data: DataLocal) => {
     const chave = chaveCardSemana(serieId, data)
@@ -81,7 +67,7 @@ export function useGruposSemana(
       setEstadoDaBusca((estado) => ({ busca, abertos: { ...estado.abertos, ...novos } }))
       return
     }
-    setSalvos((atuais) => ({ ...atuais, ...novos }))
+    atualizarCardsDaSemana((atuais) => ({ ...atuais, ...novos }))
     setAutomaticos((atuais) => {
       const restantes = { ...atuais }
       for (const chave of Object.keys(novos)) delete restantes[chave]

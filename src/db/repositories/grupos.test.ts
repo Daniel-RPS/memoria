@@ -418,15 +418,15 @@ describe('grupos: levar e trazer de volta', () => {
     expect(await db.groupItems.count()).toBe(3)
   })
 
-  it('card criado à mão que fica vazio não é apagado', async () => {
+  it('card que fica vazio por causa da volta é removido, mesmo criado à mão', async () => {
     const { janta } = await casaNoDia2()
     await criarGrupo({ titulo: 'Casa', data: DIA_3 })
     await moverSelecao({ itens: [janta.id] }, DIA_3)
 
     await moverSelecao({ itens: [(await pendenteDoDia(DIA_3, janta.titulo)).id] }, DIA_2)
 
-    expect(await cardsDoDia(DIA_3)).toEqual([{ titulo: 'Casa', itens: [] }])
-    expect(await diasComCard()).toEqual([DIA_2, DIA_3])
+    expect(await cardsDoDia(DIA_3)).toEqual([])
+    expect(await diasComCard()).toEqual([DIA_2])
   })
 
   it('Desfazer restaura exatamente o estado anterior (ida e volta)', async () => {

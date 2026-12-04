@@ -125,8 +125,8 @@ describe('Grupos na visão do dia', () => {
     expect(within(card).getByText('encerrado')).toBeInTheDocument()
 
     await usuario.click(transferido)
-    // Outro dia: a cópia é da mesma série e herda o estado do original (aberto).
-    expect(await screen.findByRole('button', { name: 'Recolher Casa' })).toBeInTheDocument()
+    // Outro dia: o card que recebeu os pendentes chega recolhido, mesmo com o original aberto.
+    await usuario.click(await screen.findByRole('button', { name: 'Abrir Casa' }))
     const cardAmanha = screen.getByRole('region', { name: 'Grupo Casa' })
     expect(
       await within(cardAmanha).findByRole('checkbox', { name: 'Concluir Fazer comida' }),

@@ -1,7 +1,10 @@
 import { db } from '@/db/database'
-import { registrarAdiamentos } from '@/db/repositories/adiamento-repository'
+import {
+  ajustarAdiamentosDasVoltas,
+  registrarAdiamentos,
+} from '@/db/repositories/adiamento-repository'
 import { apagarLembretesDe } from '@/db/repositories/lembrete-repository'
-import type { DataLocal, Task, TimeSession } from '@/db/types'
+import type { Adiamento, DataLocal, Task, TimeSession } from '@/db/types'
 import { excluirAnexosDe } from '@/db/repositories/attachment-repository'
 import { soltarNotasSemAlvo } from '@/db/repositories/note-repository'
 import { agora, gravarNovaPosicao } from '@/db/repositories/ordenacao'
@@ -188,6 +191,8 @@ export interface ResultadoMovimento {
   anteriores: PosicaoAnterior[]
   /** Adiamentos gravados (tarefas que foram para um dia posterior); o "Desfazer" os apaga. */
   adiamentos: string[]
+  /** Adiamentos como eram antes de uma volta os ajustar; o "Desfazer" os regrava. */
+  adiamentosAntes?: Adiamento[]
 }
 
 /**
@@ -211,14 +216,13 @@ export async function moverTarefas(ids: string[], destino: DataLocal): Promise<R
       { tarefas: movimentos.map(({ id }) => id) },
       momento,
     )
-    const adiamentos = await registrarAdiamentos(
-      movimentos.map(({ id, data }) => ({
-        tarefaId: id,
-        deData: porId.get(id)!.data,
-        paraData: data,
-      })),
-      momento,
-    )
+    const mudancasDeDia = movimentos.map(({ id, data }) => ({
+      tarefaId: id,
+      deData: porId.get(id)!.data,
+      paraData: data,
+    }))
+    const adiamentosAntes = await ajustarAdiamentosDasVoltas(mudancasDeDia)
+    const adiamentos = await registrarAdiamentos(mudancasDeDia, momento)
     const fechadasPorTarefa = new Map<string, TimeSession[]>()
     for (const sessao of fechadas) {
       if (!sessao.tarefaId) continue
@@ -229,6 +233,7 @@ export async function moverTarefas(ids: string[], destino: DataLocal): Promise<R
     return {
       quantidade: movimentos.length,
       adiamentos,
+      ...(adiamentosAntes.length > 0 ? { adiamentosAntes } : {}),
       anteriores: movimentos.map(({ id }) => {
         const { data, ordem, emAndamento, emAndamentoDesde } = porId.get(id)!
         const sessoesFechadas = fechadasPorTarefa.get(id)
@@ -262,6 +267,12 @@ export async function adiarTarefas(ids: string[], hoje: DataLocal): Promise<Resu
       resultado.quantidade += parcial.quantidade
       resultado.anteriores.push(...parcial.anteriores)
       resultado.adiamentos.push(...parcial.adiamentos)
+      if (parcial.adiamentosAntes) {
+        resultado.adiamentosAntes = [
+          ...(resultado.adiamentosAntes ?? []),
+          ...parcial.adiamentosAntes,
+        ]
+      }
     }
     return resultado
   })
@@ -330,7 +341,9 @@ export async function soltarTarefaNoDia(
     })
     if (mudouDeDia && tarefa) {
       await fecharSessoesAbertasDe({ tarefas: [id] }, momento)
-      await registrarAdiamentos([{ tarefaId: id, deData: tarefa.data, paraData: destino }], momento)
+      const mudanca = { tarefaId: id, deData: tarefa.data, paraData: destino }
+      await ajustarAdiamentosDasVoltas([mudanca])
+      await registrarAdiamentos([mudanca], momento)
     }
     await gravarNovaPosicao(tabelaDoDia, idsEmOrdemNoDestino, id)
   })

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { irParaNotas } from './ir-pela-roda.ts'
 import { expandirGrupos } from './expandir-grupos.ts'
 
 /**
@@ -127,6 +128,7 @@ async function adicionarNotaPeloMenu(page: Page, nomeDoMenu: string, texto: stri
 }
 
 async function irPara(page: Page, tela: 'Notas' | 'Início') {
+  if (tela === 'Notas') return irParaNotas(page)
   await page.getByRole('navigation', { name: 'Telas' }).getByRole('link', { name: tela }).click()
 }
 

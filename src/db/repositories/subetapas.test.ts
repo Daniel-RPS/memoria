@@ -52,37 +52,41 @@ describe('subetapas de item: levar para outro dia', () => {
     await Promise.all(db.tables.map((tabela) => tabela.clear()))
   })
 
-  it('adiar o grupo: a cópia leva TODAS as subetapas, as concluídas ainda marcadas; o original fica', async () => {
+  it('adiar o grupo: a cópia leva só as subetapas pendentes; o original fica com as feitas', async () => {
     const { card, item } = await simuladorComSubetapas()
 
     await adiarSelecao({ grupos: [card.id] }, DIA_5)
 
     const copia = await itemDoDia(DIA_6, 'Estudar')
     expect(copia?.id).not.toBe(item.id)
-    expect(await subetapasDe(copia!.id)).toEqual(['[x] Ler', '[ ] Resumir', '[ ] Revisar'])
-    expect(await subetapasDe(item.id)).toEqual(['[x] Ler', '[ ] Resumir', '[ ] Revisar'])
+    expect(await subetapasDe(copia!.id)).toEqual(['[ ] Resumir', '[ ] Revisar'])
+    expect(await subetapasDe(item.id)).toEqual(['[x] Ler'])
     expect((await db.groupItems.get(item.id))?.status).toBe('transferido')
   })
 
-  it('mover um item avulso copia as subetapas', async () => {
+  it('mover um item avulso leva só as subetapas pendentes', async () => {
     const { item } = await simuladorComSubetapas()
 
     await moverSelecao({ itens: [item.id] }, DIA_6)
 
     const copia = await itemDoDia(DIA_6, 'Estudar')
-    expect(await subetapasDe(copia!.id)).toEqual(['[x] Ler', '[ ] Resumir', '[ ] Revisar'])
+    expect(await subetapasDe(copia!.id)).toEqual(['[ ] Resumir', '[ ] Revisar'])
   })
 
-  it('mover o card inteiro e levar com copiarItens também copiam as subetapas', async () => {
+  it('mover o card inteiro e levar com copiarItens: cada dia fica com o que foi feito nele', async () => {
     const { card, item } = await simuladorComSubetapas()
 
     await moverSelecao({ grupos: [card.id] }, DIA_6)
-    expect(await subetapasDe((await itemDoDia(DIA_6, 'Estudar'))!.id)).toHaveLength(3)
+    const doDia6 = (await itemDoDia(DIA_6, 'Estudar'))!
+    expect(await subetapasDe(doDia6.id)).toHaveLength(2)
+    const [resumir] = await db.subtasks.where('taskId').equals(doDia6.id).sortBy('ordem')
+    await definirConclusaoSubtarefa(resumir.id, true)
 
-    await copiarItens([(await itemDoDia(DIA_6, 'Estudar'))!.id], '2026-11-07')
+    await copiarItens([doDia6.id], '2026-11-07')
     const seguinte = await itemDoDia('2026-11-07', 'Estudar')
-    expect(await subetapasDe(seguinte!.id)).toEqual(['[x] Ler', '[ ] Resumir', '[ ] Revisar'])
-    expect(await subetapasDe(item.id)).toHaveLength(3)
+    expect(await subetapasDe(seguinte!.id)).toEqual(['[ ] Revisar'])
+    expect(await subetapasDe(doDia6.id)).toEqual(['[x] Resumir'])
+    expect(await subetapasDe(item.id)).toEqual(['[x] Ler'])
   })
 
   it('o item com subetapas continua sendo 1 item no grupo', async () => {
@@ -93,10 +97,10 @@ describe('subetapas de item: levar para outro dia', () => {
     expect(await db.groupItems.where('cardId').equals(cardDoDia6!.id).count()).toBe(1)
   })
 
-  it('Desfazer apaga as subetapas da cópia e mantém as do original', async () => {
+  it('Desfazer devolve as subetapas pendentes ao original', async () => {
     const { card, item } = await simuladorComSubetapas()
     const resultado = await adiarSelecao({ grupos: [card.id] }, DIA_5)
-    expect(await db.subtasks.count()).toBe(6)
+    expect(await db.subtasks.count()).toBe(3)
 
     await desfazerAcao(resultado)
 
@@ -104,7 +108,7 @@ describe('subetapas de item: levar para outro dia', () => {
     expect(await subetapasDe(item.id)).toEqual(['[x] Ler', '[ ] Resumir', '[ ] Revisar'])
   })
 
-  it('ida e volta (6 → 5): a cópia some com as subetapas e o original mantém as suas', async () => {
+  it('ida e volta (6 → 5): a cópia some e o original volta inteiro', async () => {
     const { card, item } = await simuladorComSubetapas()
     await adiarSelecao({ grupos: [card.id] }, DIA_5)
     const copia = (await itemDoDia(DIA_6, 'Estudar'))!
@@ -117,17 +121,17 @@ describe('subetapas de item: levar para outro dia', () => {
     expect(await subetapasDe(item.id)).toEqual(['[x] Ler', '[ ] Resumir', '[ ] Revisar'])
   })
 
-  it('a cópia é independente: marcar na cópia não mexe no original', async () => {
+  it('marcar na cópia não mexe no que ficou no original', async () => {
     const { card, item } = await simuladorComSubetapas()
     await adiarSelecao({ grupos: [card.id] }, DIA_5)
     const copia = (await itemDoDia(DIA_6, 'Estudar'))!
-    const [, segunda] = await db.subtasks.where('taskId').equals(copia.id).sortBy('ordem')
+    const [primeira] = await db.subtasks.where('taskId').equals(copia.id).sortBy('ordem')
 
-    await definirConclusaoSubtarefa(segunda.id, true)
+    await definirConclusaoSubtarefa(primeira.id, true)
 
-    expect(await subetapasDe(copia.id)).toEqual(['[x] Ler', '[x] Resumir', '[ ] Revisar'])
-    expect(await subetapasDe(item.id)).toEqual(['[x] Ler', '[ ] Resumir', '[ ] Revisar'])
-    expect(await listarSubtarefas([copia.id, item.id])).toHaveLength(6)
+    expect(await subetapasDe(copia.id)).toEqual(['[x] Resumir', '[ ] Revisar'])
+    expect(await subetapasDe(item.id)).toEqual(['[x] Ler'])
+    expect(await listarSubtarefas([copia.id, item.id])).toHaveLength(3)
   })
 })
 

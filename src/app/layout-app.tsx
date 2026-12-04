@@ -4,6 +4,7 @@ import { cn } from 'cn'
 import { BarraLateral } from '@/app/barra-lateral'
 import { AplicadorDoTema, AvisosDoApp, FundoDaAparencia } from '@/app/tema-do-layout'
 import { useBarraRecolhida } from '@/app/use-barra-recolhida'
+import { useLimpezaDeVoltas } from '@/app/use-limpeza-de-voltas'
 import { ProvedorPainelNotas } from '@/components/notas/provedor-painel-notas'
 import { AvisoSessaoLonga } from '@/components/aviso-sessao-longa'
 import { useViradaDoDia } from '@/hooks/use-virada-do-dia'
@@ -17,6 +18,7 @@ export function LayoutApp() {
   useAtalhoDesfazer()
   useAtalhoCaptura()
   useViradaDoDia()
+  useLimpezaDeVoltas()
   const { isRecolhida, handleAlternar } = useBarraRecolhida()
   const isNaSemana = useMatch('/semana/:data') !== null
   const rotaMes = useMatch('/mes/:data')

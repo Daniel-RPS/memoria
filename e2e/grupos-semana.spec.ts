@@ -130,6 +130,8 @@ test('arrastar o card pelo cabeçalho leva os 2 pendentes; arrastar de volta nã
   )
 
   await expect(page.getByText('2 itens levados para amanhã')).toBeVisible()
+  // O card de destino chega recolhido.
+  await coluna(page, COLUNA_3).getByRole('button', { name: 'Expandir Casa' }).click()
   const itens3 = coluna(page, COLUNA_3).getByRole('list', { name: 'Itens de Casa' })
   // As cópias mostram de quando são: "desde 02/11".
   await expect(itens3.getByRole('listitem')).toHaveText([
@@ -145,6 +147,8 @@ test('arrastar o card pelo cabeçalho leva os 2 pendentes; arrastar de volta nã
   await arrastar(page, cabecalhoDoCard(coluna(page, COLUNA_3)), coluna(page, COLUNA_2))
 
   await expect(cabecalhoDoCard(coluna(page, COLUNA_3))).toHaveCount(0)
+  // Voltar também é transferência: o card que recebe os itens fica recolhido.
+  await coluna(page, COLUNA_2).getByRole('button', { name: 'Expandir Casa' }).click()
   await expect(
     coluna(page, COLUNA_2).getByRole('list', { name: 'Itens de Casa' }).getByRole('listitem'),
   ).toHaveText([JANTA, BANHO])

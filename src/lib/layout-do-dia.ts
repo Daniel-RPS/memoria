@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isGrupoAbertoNoDia, type EstadosDosCards } from '@/domain/grupos-transferidos'
 import { ORDENS_DO_DIA, type SecaoDoDia } from '@/lib/visao-do-dia'
 
 export const CARTOES_DO_INICIO = ['andamento', 'hoje', 'atrasadas'] as const
@@ -6,15 +7,17 @@ export type CartaoDoInicio = (typeof CARTOES_DO_INICIO)[number]
 
 /**
  * O que a pessoa deixou aberto ou fechado no Dia e na Semana, lembrado entre visitas: as seções
- * "Grupos" e "Tarefas soltas" recolhidas e os grupos abertos. Grupo é lembrado pela SÉRIE (o
- * cartão copiado para outro dia herda o estado do original); sem estado salvo, o grupo abre
- * recolhido. Cartões da lateral do Início: vazios = todos expandidos (padrão).
+ * "Grupos" e "Tarefas soltas" recolhidas e os grupos abertos. Grupo é lembrado pela SÉRIE; o card
+ * que chegou por transferência tem um estado próprio (série + data, recolhido) até o usuário abrir
+ * ou fechar esse card. Sem estado salvo, o grupo abre recolhido. Cartões da lateral do Início: vazios = todos expandidos (padrão).
  * Só regras puras: guardar no navegador é do hook `useLayoutDoDia`.
  */
 export interface LayoutDoDia {
   secoesRecolhidas: SecaoDoDia[]
   /** Ids das séries abertas; quem não está na lista está recolhido. */
   gruposAbertos: string[]
+  /** Estado próprio de um card (`${serieId}:${data}`), gravado só pela transferência; vale antes do da série. */
+  estadosDosCards: EstadosDosCards
   /** Cartões recolhidos na coluna lateral do Início ('andamento' | 'hoje' | 'atrasadas'). */
   cartoesRecolhidosNoInicio: CartaoDoInicio[]
 }
@@ -22,12 +25,14 @@ export interface LayoutDoDia {
 export const LAYOUT_VAZIO: LayoutDoDia = {
   secoesRecolhidas: [],
   gruposAbertos: [],
+  estadosDosCards: {},
   cartoesRecolhidosNoInicio: [],
 }
 
 const esquemaLayout = z.object({
   secoesRecolhidas: z.array(z.enum(ORDENS_DO_DIA)).catch([]),
   gruposAbertos: z.array(z.string().min(1)).catch([]),
+  estadosDosCards: z.record(z.string().min(1), z.boolean()).catch({}),
   cartoesRecolhidosNoInicio: z.array(z.enum(CARTOES_DO_INICIO)).catch([]),
 })
 
@@ -40,6 +45,7 @@ export function lerLayoutDoDia(texto: string | null): LayoutDoDia {
     return {
       secoesRecolhidas: [...new Set(lido.data.secoesRecolhidas)],
       gruposAbertos: [...new Set(lido.data.gruposAbertos)],
+      estadosDosCards: lido.data.estadosDosCards,
       cartoesRecolhidosNoInicio: [...new Set(lido.data.cartoesRecolhidosNoInicio)],
     }
   } catch {
@@ -64,8 +70,9 @@ export function alternarSecao(layout: LayoutDoDia, secao: SecaoDoDia): LayoutDoD
   }
 }
 
-export function isGrupoAberto(layout: LayoutDoDia, seriesId: string) {
-  return layout.gruposAbertos.includes(seriesId)
+export function isGrupoAberto(layout: LayoutDoDia, seriesId: string, chaveDoCard?: string) {
+  const estadoDoCard = chaveDoCard === undefined ? undefined : layout.estadosDosCards[chaveDoCard]
+  return isGrupoAbertoNoDia(estadoDoCard, layout.gruposAbertos.includes(seriesId))
 }
 
 export function isCartaoDoInicioRecolhido(layout: LayoutDoDia, cartao: CartaoDoInicio) {
@@ -82,8 +89,28 @@ export function alternarCartaoDoInicio(layout: LayoutDoDia, cartao: CartaoDoInic
   }
 }
 
-/** Abre ou recolhe as séries; devolve o mesmo objeto se nada mudou. */
+/**
+ * Escolha do usuário: abre ou recolhe as séries e apaga o estado próprio dos cards indicados
+ * (o da transferência deixa de valer). Devolve o mesmo objeto se nada mudou.
+ */
 export function definirGruposAbertos(
+  layout: LayoutDoDia,
+  seriesIds: string[],
+  isAbrir: boolean,
+  chavesDosCards: string[] = [],
+): LayoutDoDia {
+  return definirSeriesAbertas(esquecerEstadosDosCards(layout, chavesDosCards), seriesIds, isAbrir)
+}
+
+/** Tira o estado próprio dos cards (devolve o mesmo objeto se nenhum tinha). */
+function esquecerEstadosDosCards(layout: LayoutDoDia, chaves: string[]): LayoutDoDia {
+  if (!chaves.some((chave) => chave in layout.estadosDosCards)) return layout
+  const estadosDosCards = { ...layout.estadosDosCards }
+  for (const chave of chaves) delete estadosDosCards[chave]
+  return { ...layout, estadosDosCards }
+}
+
+function definirSeriesAbertas(
   layout: LayoutDoDia,
   seriesIds: string[],
   isAbrir: boolean,
@@ -113,4 +140,14 @@ export function podarGrupos(layout: LayoutDoDia, seriesExistentes: Iterable<stri
   return abertos.length === layout.gruposAbertos.length
     ? layout
     : { ...layout, gruposAbertos: abertos }
+}
+
+/** Esquece o estado próprio de cards que não existem mais (ex.: a cópia desfeita). */
+export function podarEstadosDosCards(
+  layout: LayoutDoDia,
+  chavesExistentes: Iterable<string>,
+): LayoutDoDia {
+  const existentes = new Set(chavesExistentes)
+  const mortas = Object.keys(layout.estadosDosCards).filter((chave) => !existentes.has(chave))
+  return esquecerEstadosDosCards(layout, mortas)
 }

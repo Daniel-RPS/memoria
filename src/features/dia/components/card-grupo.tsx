@@ -48,7 +48,7 @@ interface CardGrupoProps {
 export function CardGrupo({ grupo, hoje, alca, pendentes }: CardGrupoProps) {
   const { card, serie } = grupo
   const isEncerrado = isGrupoEncerrado(grupo)
-  const { isAberto, handleAlternar } = useGrupoLembrado(serie.id)
+  const { isAberto, handleAlternar } = useGrupoLembrado(serie.id, card.data)
   const isRecolhido = !isAberto
   const emAndamento = contarEmAndamento(grupo.itens)
   const prioritarios = contarPrioritarios(grupo.itens)

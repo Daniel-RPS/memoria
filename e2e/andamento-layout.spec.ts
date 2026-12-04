@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { irParaNotas } from './ir-pela-roda.ts'
 
 /**
  * "Em andamento" (marca, some ao adiar/mover/arrastar/duplicar/concluir), layout do Dia lembrado
@@ -384,7 +385,7 @@ test.describe('layout do Dia lembrado', () => {
     await capturar(page, 'layout-lembrado')
 
     // Outra tela e volta (sem recarregar a página).
-    await page.getByRole('link', { name: 'Notas' }).click()
+    await irParaNotas(page)
     await expect(page).toHaveURL(/\/notas/)
     await page.goBack()
     await expect(page.getByRole('region', { name: 'Tarefas do dia' })).toBeVisible()
@@ -395,7 +396,7 @@ test.describe('layout do Dia lembrado', () => {
     await expect(page.getByRole('region', { name: 'Tarefas do dia' })).toBeVisible()
     await conferirLayout()
 
-    // Dia seguinte: a data do sistema muda e a cópia do grupo herda o estado do original.
+    // Dia seguinte: a data do sistema muda; o card da mesma série (criado, não transferido) segue a série.
     await page.clock.setFixedTime(new Date(`${AMANHA}T09:00:00-03:00`))
     await page.goto('/dia/hoje')
     await expect(page).toHaveURL(new RegExp(`/dia/(hoje|${AMANHA})`))

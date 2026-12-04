@@ -59,7 +59,7 @@ App pessoal de organização em formato de calendário: tarefas, grupos (cards c
 
 - Grupo NÃO é tarefa nem categoria: itens são `GroupItem` (tabela própria); tarefas são só as soltas
 - Tarefa solta é MOVIDA (muda `data`/`ordem` por `moverTarefas`/`adiarTarefas`/`soltarTarefaNoDia`), nunca copiada e apagada. NUNCA toque em `dataOriginal`
-- Levar item/card a outro dia COPIA os pendentes para o card da mesma série e marca o original como `transferido`; voltar desfaz a transferência. A regra fica só em `src/lib/mover-grupos.ts` (`planejarLevarItens`)
+- ADIAR item/card (dia posterior) COPIA os pendentes (com só as subetapas pendentes) para o card da mesma série e marca o original como `transferido`; VOLTAR (dia anterior) não deixa marcador. Regras em `src/domain/transferencias.ts`, aplicadas só em `src/lib/mover-grupos.ts` (`planejarLevarItens`)
 - Colocar tarefa no grupo / tirar item = conversão com o MESMO id (`colocarNoGrupo`/`tirarDoGrupo`); notas e subetapas acompanham, anexos não
 - Item de grupo não tem categoria própria: segue a do grupo (`GroupSeries.categoryId`, opcional, só dá cor)
 - Perder categoria ao converter (tarefa → grupo de outra categoria/sem; item → solta, de grupo com categoria) = aviso com Desfazer: regra em `src/domain/categoria-no-grupo.ts`, conversão na UI SÓ por `colocarNoGrupoComDesfazer`/`tirarDoGrupoComDesfazer`/`moverLote` + `avisarConversao`/`avisarLote` (detalhes em `docs/agentes/grupos-e-mover.md`)

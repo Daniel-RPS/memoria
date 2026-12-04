@@ -1,4 +1,26 @@
 import type { Adiamento, DataLocal } from '@/db/types'
+import { ajustarCadeiaAoVoltar } from '@/domain/transferencias'
+
+/**
+ * Adiamentos de uma tarefa que VOLTOU para `novaData` (`ajustarCadeiaAoVoltar`): os de um dia
+ * >= `novaData` somem; os de antes que apontavam para depois passam a apontar para `novaData`.
+ */
+export function ajustarAdiamentosAoVoltar(
+  registros: Adiamento[],
+  novaData: DataLocal,
+): { apagar: string[]; gravar: Adiamento[] } {
+  const ajuste = ajustarCadeiaAoVoltar(
+    registros.map((registro) => ({ id: registro.id, data: registro.deData })),
+    novaData,
+  )
+  const manter = new Set(ajuste.manter)
+  return {
+    apagar: ajuste.apagar,
+    gravar: registros
+      .filter((registro) => manter.has(registro.id) && registro.paraData > novaData)
+      .map((registro) => ({ ...registro, paraData: novaData })),
+  }
+}
 
 /** Uma tarefa solta que mudou (ou vai mudar) de dia. */
 export interface MudancaDeDia {

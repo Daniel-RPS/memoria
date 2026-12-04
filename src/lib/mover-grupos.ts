@@ -1,7 +1,12 @@
 import { horarioDe } from '@/domain/horario'
 import type { DataLocal, GroupCard, GroupItem, GroupSeries, Subtask } from '@/db/types'
 import { prioridadeDe } from '@/domain/prioridade'
-import { copiarSubetapas } from '@/domain/subetapas'
+import {
+  ajustarCadeiaAoVoltar,
+  classificarMovimento,
+  juntarSubetapas,
+  separarSubetapasPendentes,
+} from '@/domain/transferencias'
 
 /**
  * Regras de levar itens de grupo para outro dia, sem banco: recebem o estado dos registros
@@ -56,14 +61,14 @@ export function semMudancas(): MudancasDosGrupos {
 }
 
 /**
- * Leva os itens pendentes de `ids` para `destino`, numa operação só:
- * - Se o item tem um ancestral (cadeia `origemItemId`) transferido num card do destino, é a
- *   volta de uma transferência: o ancestral volta a pendente e a cópia (com as paradas
- *   intermediárias da cadeia) é apagada. Nada novo é criado.
- * - Senão, é copiado para o card da MESMA série no destino (mescla se existir, cria se não),
- *   na ordem de origem; o original fica como `transferido`.
+ * Leva os itens pendentes de `ids` para `destino`, numa operação só (`classificarMovimento`):
+ * - ADIAR (dia posterior): copia para o card da MESMA série no destino (mescla se existir, cria
+ *   se não), na ordem de origem; a cópia leva só as subetapas pendentes e o original fica como
+ *   `transferido` com as feitas. Se a cadeia já tem um ancestral transferido no destino (dado
+ *   antigo), ele volta a pendente e a cópia some.
+ * - VOLTAR (dia anterior): correção, sem marcador (`voltarItem`).
  * Card criado por transferência que perde itens e fica sem nenhum pendente ou feito é apagado
- * (e a série, se ficar sem card). Card criado à mão nunca é apagado aqui.
+ * (e a série, se ficar sem card).
  */
 export function planejarLevarItens(
   estado: EstadoDosGrupos,
@@ -71,28 +76,117 @@ export function planejarLevarItens(
   destino: DataLocal,
   contexto: ContextoDeLevar,
 ): PlanoDeLevar {
+  const plano = novoPlanejador(estado, contexto)
+  const aLevar = [...new Set(ids)]
+    .map((id) => plano.itens.get(id))
+    .filter((item): item is GroupItem => {
+      const card = item && plano.cardDe(item)
+      return item?.status === 'pendente' && card !== undefined && card.data !== destino
+    })
+    .sort((a, b) => {
+      const dataA = plano.cardDe(a)!.data
+      const dataB = plano.cardDe(b)!.data
+      return dataA === dataB ? a.ordem - b.ordem : dataA.localeCompare(dataB)
+    })
+  for (const item of aLevar) {
+    if (classificarMovimento(plano.cardDe(item)!.data, destino) === 'voltar') {
+      plano.voltarItem(item, destino)
+    } else {
+      plano.adiarItem(item, destino)
+    }
+  }
+  return { itensLevados: aLevar.length, mudancas: plano.finalizar() }
+}
+
+/**
+ * Limpeza dos marcadores deixados por voltas antigas (antes da regra de VOLTAR): marcador cujo
+ * próximo elo da cadeia está num dia ANTERIOR ao dele é tratado como a volta que foi
+ * (`voltarItem` no próximo elo): some com os outros marcadores >= aquele dia, a cadeia é
+ * religada e o card que ficar vazio por isso é removido. Idempotente.
+ */
+export function planejarLimpezaDeVoltas(
+  estado: EstadoDosGrupos,
+  contexto: ContextoDeLevar,
+): MudancasDosGrupos & { marcadoresApagados: number; cardsApagados: number } {
+  const plano = novoPlanejador(estado, contexto)
+  for (;;) {
+    const volta = [...plano.itens.values()]
+      .filter((item) => item.status === 'transferido')
+      .flatMap((marcador) => {
+        const filho = [...plano.itens.values()].find((i) => i.origemItemId === marcador.id)
+        const dataDoFilho = filho && plano.cardDe(filho)?.data
+        const dataDoMarcador = plano.cardDe(marcador)?.data
+        return filho && dataDoFilho && dataDoMarcador && dataDoFilho < dataDoMarcador
+          ? [{ filho, data: dataDoFilho }]
+          : []
+      })[0]
+    if (!volta) break
+    plano.voltarItem(volta.filho, volta.data)
+  }
+  const mudancas = plano.finalizar()
+  return {
+    ...mudancas,
+    marcadoresApagados: estado.itens.filter(
+      (item) => item.status === 'transferido' && mudancas.apagar.itens.includes(item.id),
+    ).length,
+    cardsApagados: mudancas.apagar.cards.length,
+  }
+}
+
+/** Estado em memória de uma movimentação e as operações sobre ele. */
+function novoPlanejador(estado: EstadoDosGrupos, contexto: ContextoDeLevar) {
   const { momento, novoId } = contexto
   const cards = new Map(estado.cards.map((card) => [card.id, { ...card }]))
   const itens = new Map(estado.itens.map((item) => [item.id, { ...item }]))
+  const subetapas = new Map((estado.subtarefas ?? []).map((s) => [s.id, { ...s }]))
   const cardsMudados = new Set<string>()
   const itensMudados = new Set<string>()
   const itensApagados = new Set<string>()
-  const subtarefasDoItem = new Map<string, Subtask[]>()
-  for (const subtarefa of estado.subtarefas ?? []) {
-    const lista = subtarefasDoItem.get(subtarefa.taskId) ?? []
-    lista.push(subtarefa)
-    subtarefasDoItem.set(subtarefa.taskId, lista)
-  }
-  const subtarefasCriadas: Subtask[] = []
+  const subetapasMudadas = new Set<string>()
   /** Cards que perderam itens apagados: candidatos a card fantasma. */
   const cardsQuePerderam = new Set<string>()
-  let maiorOrdemDoDia = contexto.maiorOrdemDoDestino
-  let itensLevados = 0
+  /** Cards que perderam itens numa VOLTA: removidos se ficarem sem nenhum item. */
+  const cardsDaVolta = new Set<string>()
+  const maiorOrdemDoDia = new Map<DataLocal, number>()
 
   const cardDe = (item: GroupItem) => cards.get(item.cardId)
+  const dataDe = (item: GroupItem) => cardDe(item)?.data ?? ''
+  const subetapasDe = (donoId: string) =>
+    [...subetapas.values()].filter((subetapa) => subetapa.taskId === donoId)
   const mudarItem = (item: GroupItem, campos: Partial<GroupItem>) => {
     Object.assign(item, campos, { atualizadoEm: momento })
     itensMudados.add(item.id)
+  }
+  const mudarSubetapa = (subetapa: Subtask) => {
+    subetapas.set(subetapa.id, subetapa)
+    subetapasMudadas.add(subetapa.id)
+  }
+  const tirarAndamento = (item: GroupItem) => {
+    delete item.emAndamento
+    delete item.emAndamentoDesde
+  }
+
+  /** A tarefa volta inteira: as subetapas de `deIds` passam para `paraId`, sem repetir. */
+  function passarSubetapas(deIds: string[], paraId: string) {
+    const chegando = deIds.flatMap(subetapasDe)
+    const { gravar, apagar } = juntarSubetapas(subetapasDe(paraId), chegando, paraId, momento)
+    for (const subetapa of gravar) mudarSubetapa(subetapa)
+    for (const id of apagar) {
+      subetapas.delete(id)
+      subetapasMudadas.delete(id)
+    }
+  }
+
+  function apagarItem(item: GroupItem, motivo: 'fantasma' | 'volta' = 'fantasma') {
+    itens.delete(item.id)
+    itensApagados.add(item.id)
+    itensMudados.delete(item.id)
+    // As subetapas que ainda são dele somem com ele.
+    for (const subetapa of subetapasDe(item.id)) {
+      subetapas.delete(subetapa.id)
+      subetapasMudadas.delete(subetapa.id)
+    }
+    ;(motivo === 'volta' ? cardsDaVolta : cardsQuePerderam).add(item.cardId)
   }
 
   /**
@@ -109,55 +203,43 @@ export function planejarLevarItens(
     apagarItem(item)
   }
 
-  function apagarItem(item: GroupItem) {
-    itens.delete(item.id)
-    itensApagados.add(item.id)
-    itensMudados.delete(item.id)
-    // As subetapas somem com o item (a cópia desfeita ou o card fantasma).
-    cardsQuePerderam.add(item.cardId)
-  }
-
-  /** Ancestral transferido num card do destino e as paradas entre ele e o item. */
-  function ancestralNoDestino(item: GroupItem) {
-    const paradas: GroupItem[] = []
+  /** Marcadores (transferidos) acima do item na cadeia `origemItemId`, do primeiro ao pai. */
+  function marcadoresAcima(item: GroupItem) {
+    const marcadores: GroupItem[] = []
     const vistos = new Set([item.id])
     let atual = item
     while (atual.origemItemId && !vistos.has(atual.origemItemId)) {
       const pai = itens.get(atual.origemItemId)
-      if (!pai) return undefined
+      if (!pai || pai.status !== 'transferido') break
       vistos.add(pai.id)
-      if (pai.status === 'transferido' && cardDe(pai)?.data === destino) {
-        return { ancestral: pai, paradas }
-      }
-      if (pai.status !== 'transferido') return undefined
-      paradas.push(pai)
+      marcadores.unshift(pai)
       atual = pai
     }
-    return undefined
+    return marcadores
   }
 
-  /** Card da série no destino: o que existe (reaberto se arquivado) ou um novo. */
-  function cardDeDestino(seriesId: string) {
+  function reabrirCard(card: GroupCard) {
+    if (!card.arquivado) return
+    Object.assign(card, { arquivado: false, arquivadoEm: undefined, atualizadoEm: momento })
+    cardsMudados.add(card.id)
+  }
+
+  /** Card da série no dia: o que existe (reaberto se arquivado) ou um novo. */
+  function cardDoDia(seriesId: string, data: DataLocal) {
     const existente = [...cards.values()].find(
-      (card) => card.seriesId === seriesId && card.data === destino,
+      (card) => card.seriesId === seriesId && card.data === data,
     )
     if (existente) {
-      if (existente.arquivado) {
-        Object.assign(existente, {
-          arquivado: false,
-          arquivadoEm: undefined,
-          atualizadoEm: momento,
-        })
-        cardsMudados.add(existente.id)
-      }
+      reabrirCard(existente)
       return existente
     }
-    maiorOrdemDoDia += 1
+    const ordem = (maiorOrdemDoDia.get(data) ?? contexto.maiorOrdemDoDestino) + 1
+    maiorOrdemDoDia.set(data, ordem)
     const card: GroupCard = {
       id: novoId(),
       seriesId,
-      data: destino,
-      ordem: maiorOrdemDoDia,
+      data,
+      ordem,
       arquivado: false,
       criadoPorTransferencia: true,
       criadoEm: momento,
@@ -171,39 +253,22 @@ export function planejarLevarItens(
   const maiorOrdemDoCard = (cardId: string) =>
     Math.max(0, ...[...itens.values()].filter((i) => i.cardId === cardId).map((i) => i.ordem))
 
-  const aLevar = [...new Set(ids)]
-    .map((id) => itens.get(id))
-    .filter((item): item is GroupItem => {
-      const card = item && cardDe(item)
-      return item?.status === 'pendente' && card !== undefined && card.data !== destino
-    })
-    .sort((a, b) => {
-      const dataA = cardDe(a)!.data
-      const dataB = cardDe(b)!.data
-      return dataA === dataB ? a.ordem - b.ordem : dataA.localeCompare(dataB)
-    })
-
-  for (const item of aLevar) {
-    const volta = ancestralNoDestino(item)
-    if (volta) {
-      const { ancestral } = volta
+  /** ADIAR: cópia no destino com as subetapas pendentes; o original vira marcador. */
+  function adiarItem(item: GroupItem, destino: DataLocal) {
+    const marcadores = marcadoresAcima(item)
+    const noDestino = marcadores.findLastIndex((m) => dataDe(m) === destino)
+    if (noDestino >= 0) {
+      // Dado antigo: a cadeia já passou pelo destino. Reativa lá e apaga as paradas.
+      const ancestral = marcadores[noDestino]
+      const paradas = marcadores.slice(noDestino + 1)
       mudarItem(ancestral, { status: 'pendente', transferidoParaCardId: undefined })
-      const cardDoAncestral = cardDe(ancestral)!
-      if (cardDoAncestral.arquivado) {
-        Object.assign(cardDoAncestral, {
-          arquivado: false,
-          arquivadoEm: undefined,
-          atualizadoEm: momento,
-        })
-        cardsMudados.add(cardDoAncestral.id)
-      }
-      // A cópia e as paradas entre ela e o ancestral somem juntas: a cadeia toda era só ida.
+      reabrirCard(cardDe(ancestral)!)
+      passarSubetapas([item.id, ...paradas.map((p) => p.id)], ancestral.id)
       apagarItem(item)
-      for (const parada of volta.paradas) apagarItem(parada)
-      itensLevados += 1
-      continue
+      for (const parada of paradas) apagarItem(parada)
+      return
     }
-    const alvo = cardDeDestino(cardDe(item)!.seriesId)
+    const alvo = cardDoDia(cardDe(item)!.seriesId, destino)
     const copia: GroupItem = {
       id: novoId(),
       cardId: alvo.id,
@@ -220,67 +285,119 @@ export function planejarLevarItens(
     }
     itens.set(copia.id, copia)
     itensMudados.add(copia.id)
-    // A cópia leva TODAS as subetapas, as concluídas ainda marcadas; o original fica como está.
-    subtarefasCriadas.push(
-      ...copiarSubetapas(subtarefasDoItem.get(item.id) ?? [], copia.id, novoId, momento),
-    )
-    // O original vira registro do dia: não é mais o que se está fazendo agora. A cópia nasce
-    // sem a marca.
+    // Só o pendente vai (mesmo id e ordem); o feito fica no dia em que foi feito.
+    for (const subetapa of separarSubetapasPendentes(subetapasDe(item.id)).levar) {
+      mudarSubetapa({ ...subetapa, taskId: copia.id, atualizadoEm: momento })
+    }
+    // O original vira registro do dia: sem andamento e sem prioridade (que vai com a cópia).
     mudarItem(item, { status: 'transferido', transferidoParaCardId: alvo.id })
-    delete item.emAndamento
-    delete item.emAndamentoDesde
-    // A prioridade vai com a cópia, que é o que ainda está por fazer.
+    tirarAndamento(item)
     delete item.prioridade
     delete item.prioridadeDesde
-    itensLevados += 1
   }
 
-  // Card fantasma: criado por transferência, perdeu itens e não tem mais nenhum real.
-  const cardsApagados = new Set<string>()
-  for (const cardId of cardsQuePerderam) {
-    const card = cards.get(cardId)
-    if (!card?.criadoPorTransferencia) continue
-    const restantes = [...itens.values()].filter((item) => item.cardId === cardId)
-    if (restantes.some(isItemReal)) continue
-    for (const item of restantes) {
-      if (item.status === 'transferido') apagarDaCadeia(item)
-      else apagarItem(item)
+  /**
+   * VOLTAR `vivo` para `novaData` (`ajustarCadeiaAoVoltar`): os marcadores da cadeia em dia >=
+   * `novaData` somem (as subetapas deles vêm junto: a tarefa volta inteira); se um deles está
+   * no próprio dia, ele é que volta a pendente. Os de antes são religados para a nova data.
+   */
+  function voltarItem(vivo: GroupItem, novaData: DataLocal) {
+    const marcadores = marcadoresAcima(vivo)
+    const ajuste = ajustarCadeiaAoVoltar(
+      marcadores.map((m) => ({ id: m.id, data: dataDe(m) })),
+      novaData,
+    )
+    const apagar = new Set(ajuste.apagar)
+    const isMudandoDeDia = dataDe(vivo) !== novaData
+    const noDia = isMudandoDeDia
+      ? marcadores.findLast((m) => apagar.has(m.id) && dataDe(m) === novaData)
+      : undefined
+    const apagados = marcadores.filter((m) => apagar.has(m.id) && m !== noDia)
+    let final = vivo
+    if (noDia) {
+      mudarItem(noDia, { status: 'pendente', transferidoParaCardId: undefined })
+      reabrirCard(cardDe(noDia)!)
+      passarSubetapas([vivo.id, ...apagados.map((m) => m.id)], noDia.id)
+      apagarItem(vivo, 'volta')
+      final = noDia
+    } else {
+      passarSubetapas(
+        apagados.map((m) => m.id),
+        vivo.id,
+      )
+      if (isMudandoDeDia) {
+        const alvo = cardDoDia(cardDe(vivo)!.seriesId, novaData)
+        cardsDaVolta.add(vivo.cardId)
+        mudarItem(vivo, { cardId: alvo.id, ordem: maiorOrdemDoCard(alvo.id) + 1 })
+        tirarAndamento(vivo)
+      }
     }
-    cards.delete(cardId)
-    cardsMudados.delete(cardId)
-    cardsApagados.add(cardId)
+    for (const marcador of apagados) apagarItem(marcador, 'volta')
+    const elos = [...marcadores.filter((m) => !apagar.has(m.id)), final]
+    elos.forEach((elo, indice) => {
+      const pai = elos[indice - 1]
+      if (elo.origemItemId !== pai?.id) mudarItem(elo, { origemItemId: pai?.id })
+      if (pai && pai.transferidoParaCardId !== elo.cardId) {
+        mudarItem(pai, { transferidoParaCardId: elo.cardId })
+      }
+    })
   }
-  // Etiqueta "transferido para" não pode apontar para card que sumiu.
-  for (const item of itens.values()) {
-    if (item.transferidoParaCardId && cardsApagados.has(item.transferidoParaCardId)) {
-      mudarItem(item, { transferidoParaCardId: undefined })
+
+  function finalizar(): MudancasDosGrupos {
+    const cardsApagados = new Set<string>()
+    // Card fantasma: criado por transferência, perdeu itens e não tem mais nenhum real.
+    for (const cardId of cardsQuePerderam) {
+      const card = cards.get(cardId)
+      if (!card?.criadoPorTransferencia) continue
+      const restantes = [...itens.values()].filter((item) => item.cardId === cardId)
+      if (restantes.some(isItemReal)) continue
+      for (const item of restantes) {
+        if (item.status === 'transferido') apagarDaCadeia(item)
+        else apagarItem(item)
+      }
+      cards.delete(cardId)
+      cardsMudados.delete(cardId)
+      cardsApagados.add(cardId)
     }
-  }
+    // Card que ficou sem nenhum item (nem vivo nem marcador) por causa de uma volta.
+    for (const cardId of cardsDaVolta) {
+      if (!cards.has(cardId) || [...itens.values()].some((item) => item.cardId === cardId)) continue
+      cards.delete(cardId)
+      cardsMudados.delete(cardId)
+      cardsApagados.add(cardId)
+    }
+    // Etiqueta "transferido para" não pode apontar para card que sumiu.
+    for (const item of itens.values()) {
+      if (item.transferidoParaCardId && cardsApagados.has(item.transferidoParaCardId)) {
+        mudarItem(item, { transferidoParaCardId: undefined })
+      }
+    }
+    // O estado traz todos os cards de cada série envolvida, então dá para saber se ela esvaziou.
+    const seriesApagadas = [
+      ...new Set(estado.cards.filter((c) => cardsApagados.has(c.id)).map((c) => c.seriesId)),
+    ].filter((seriesId) => ![...cards.values()].some((card) => card.seriesId === seriesId))
 
-  // O estado traz todos os cards de cada série envolvida, então dá para saber se ela esvaziou.
-  const seriesApagadas = [
-    ...new Set(estado.cards.filter((c) => cardsApagados.has(c.id)).map((c) => c.seriesId)),
-  ].filter((seriesId) => ![...cards.values()].some((card) => card.seriesId === seriesId))
-
-  return {
-    itensLevados,
-    mudancas: {
+    return {
       gravar: {
         cards: [...cardsMudados].map((id) => cards.get(id)!),
         itens: [...itensMudados].filter((id) => itens.has(id)).map((id) => itens.get(id)!),
         series: [],
-        subtarefas: subtarefasCriadas,
+        subtarefas: [...subetapasMudadas]
+          .filter((id) => subetapas.has(id))
+          .map((id) => subetapas.get(id)!),
       },
       apagar: {
         cards: [...cardsApagados].filter((id) => estado.cards.some((card) => card.id === id)),
         itens: [...itensApagados].filter((id) => estado.itens.some((item) => item.id === id)),
         series: seriesApagadas,
-        subtarefas: [...itensApagados]
-          .filter((id) => estado.itens.some((item) => item.id === id))
-          .flatMap((id) => (subtarefasDoItem.get(id) ?? []).map((subtarefa) => subtarefa.id)),
+        subtarefas: (estado.subtarefas ?? [])
+          .filter((subetapa) => !subetapas.has(subetapa.id))
+          .map((subetapa) => subetapa.id),
       },
-    },
+    }
   }
+
+  return { itens, cardDe, adiarItem, voltarItem, finalizar }
 }
 
 /**

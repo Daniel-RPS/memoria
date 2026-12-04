@@ -101,7 +101,7 @@ export interface GroupCard extends EntidadeBase {
   criadoPorTransferencia?: boolean
 }
 
-/** `transferido`: copiado para o card de outro dia; fica no original como registro. */
+/** `transferido`: adiado (copiado) para o card de um dia posterior; fica no original como registro. */
 export type GroupItemStatus = 'pendente' | 'concluido' | 'transferido' | 'arquivado'
 
 /** Item de um card, com caixa de seleção. */
@@ -145,8 +145,8 @@ export interface GroupItem extends EntidadeBase {
 /**
  * Subetapa de uma tarefa solta OU de um item de grupo. `taskId` guarda o id do dono (nome mantido
  * para não exigir migração): os ids são UUIDs, não colidem, e `colocarNoGrupo`/`tirarDoGrupo`
- * preservam o id, então as subetapas acompanham a conversão. Levar o item a outro dia COPIA as
- * subetapas para o item novo (`planejarLevarItens`).
+ * preservam o id, então as subetapas acompanham a conversão. Adiar o item passa só as pendentes
+ * para a cópia; voltar traz todas (`planejarLevarItens`, regras em `domain/transferencias`).
  */
 export interface Subtask extends EntidadeBase {
   taskId: string

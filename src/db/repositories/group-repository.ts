@@ -1,6 +1,7 @@
 import { horarioDe } from '@/domain/horario'
 import { db } from '@/db/database'
 import type {
+  Adiamento,
   DataLocal,
   GroupCard,
   GroupItem,
@@ -33,6 +34,7 @@ import {
   restaurarSessoes,
 } from '@/domain/tempo'
 import { prioridadeDe, SEM_PRIORIDADE } from '@/domain/prioridade'
+import { destinosDaTransferencia, type CardTransferido } from '@/domain/grupos-transferidos'
 import { marcaDe, SEM_ANDAMENTO } from '@/lib/andamento'
 import { somarDias } from '@/lib/datas'
 import { ErroDeValidacao } from '@/lib/erros'
@@ -41,6 +43,7 @@ import { destinoDoAdiamento } from '@/lib/mover'
 import {
   inverterMudancas,
   planejarLevarItens,
+  planejarLimpezaDeVoltas,
   type EstadoDosGrupos,
   type MudancasDosGrupos,
 } from '@/lib/mover-grupos'
@@ -499,6 +502,10 @@ export interface ResultadoAcao {
    * Item levado não precisa: o registro "transferido" fica no card de origem.
    */
   adiamentos?: string[]
+  /** Adiamentos como eram antes de uma volta os ajustar; o "Desfazer" os regrava. */
+  adiamentosAntes?: Adiamento[]
+  /** Cards de destino de grupos transferidos (chegam recolhidos: `estadoAposTransferencia`). */
+  gruposTransferidos?: CardTransferido[]
 }
 
 function acaoVazia(): ResultadoAcao {
@@ -621,11 +628,17 @@ export async function copiarItens(ids: string[], destino: DataLocal): Promise<Re
       maiorOrdemDoDestino: await maiorOrdemDoDia(destino),
     })
     await gravarMudancas(plano.mudancas)
-    const emAndamentoAntes = estado.itens.filter((i) => i.emAndamento === true)
-    const desligados = emAndamentoAntes.filter((antes) => {
+    // A contagem para (da tarefa e das subetapas) no item que sumiu, virou marcador, mudou de
+    // dia ou perdeu o andamento.
+    const desligados = estado.itens.filter((antes) => {
       const gravado = plano.mudancas.gravar.itens.find((g) => g.id === antes.id)
-      const apagado = plano.mudancas.apagar.itens.includes(antes.id)
-      return apagado || (gravado !== undefined && !gravado.emAndamento)
+      if (plano.mudancas.apagar.itens.includes(antes.id)) return true
+      if (!gravado) return false
+      return (
+        (antes.emAndamento === true && !gravado.emAndamento) ||
+        (antes.status !== 'transferido' && gravado.status === 'transferido') ||
+        antes.cardId !== gravado.cardId
+      )
     })
     const sessoesFechadas =
       desligados.length > 0
@@ -646,12 +659,46 @@ export async function copiarItens(ids: string[], destino: DataLocal): Promise<Re
   })
 }
 
+/**
+ * Limpa, uma vez, os marcadores de voltas antigas (`planejarLimpezaDeVoltas`): idempotente.
+ * Devolve quantos marcadores e cards foram apagados.
+ */
+export async function limparVoltasAntigas() {
+  return db.transaction('rw', TABELAS_DA_ACAO, async () => {
+    const [series, cards, itens, subtarefas] = await Promise.all([
+      db.groupSeries.toArray(),
+      db.groupCards.toArray(),
+      db.groupItems.toArray(),
+      db.subtasks.toArray(),
+    ])
+    const idsDeItens = new Set(itens.map((item) => item.id))
+    const { marcadoresApagados, cardsApagados, ...mudancas } = planejarLimpezaDeVoltas(
+      { series, cards, itens, subtarefas: subtarefas.filter((s) => idsDeItens.has(s.taskId)) },
+      { momento: agora(), novoId: () => crypto.randomUUID(), maiorOrdemDoDestino: 0 },
+    )
+    if (marcadoresApagados > 0 || cardsApagados > 0) await gravarMudancas(mudancas)
+    return { marcadoresApagados, cardsApagados }
+  })
+}
+
 async function pendentesDosCards(cardIds: string[]) {
   return db.groupItems
     .where('cardId')
     .anyOf(cardIds)
     .filter((item) => item.status === 'pendente')
     .sortBy('ordem')
+}
+
+/** Cards de destino dos grupos cujos pendentes `itens` foram levados (regra em `destinosDaTransferencia`). */
+async function destinosDosGrupos(
+  itens: GroupItem[],
+  destinoDe: (dataDoCard: DataLocal) => DataLocal,
+): Promise<CardTransferido[]> {
+  const cards = await db.groupCards.bulkGet([...new Set(itens.map((item) => item.cardId))])
+  return destinosDaTransferencia(
+    cards.filter((card): card is GroupCard => card !== undefined),
+    destinoDe,
+  )
 }
 
 /** Leva os pendentes dos cards para `destino`; o card original fica como registro. */
@@ -666,8 +713,13 @@ export async function copiarGrupos(cardIds: string[], destino: DataLocal) {
 
 /** Leva itens (avulsos ou de cards inteiros) um dia adiante (ver `destinoDoAdiamento`). */
 async function adiarItensECards(itemIds: string[], cardIds: string[], hoje: DataLocal) {
+  const pendentesDosGrupos = await pendentesDosCards(cardIds)
+  // Lido antes de levar: o card de origem pode ser apagado (volta de uma transferência).
+  const gruposTransferidos = await destinosDosGrupos(pendentesDosGrupos, (data) =>
+    destinoDoAdiamento(data, hoje),
+  )
   const itens = [
-    ...(await pendentesDosCards(cardIds)),
+    ...pendentesDosGrupos,
     ...(await db.groupItems.bulkGet(itemIds)).filter(
       (item): item is GroupItem => item?.status === 'pendente',
     ),
@@ -691,6 +743,7 @@ async function adiarItensECards(itemIds: string[], cardIds: string[], hoje: Data
     if (parcial.sessoesFechadas) sessoesFechadas.push(...parcial.sessoesFechadas)
   }
   if (sessoesFechadas.length > 0) total.sessoesFechadas = sessoesFechadas
+  total.gruposTransferidos = gruposTransferidos
   return total
 }
 
@@ -708,13 +761,18 @@ export async function moverSelecao(
 ): Promise<ResultadoAcao> {
   return db.transaction('rw', TABELAS_DA_ACAO, async () => {
     const movidas = await moverTarefas(tarefas, destino)
-    const idsItens = [...(await pendentesDosCards(grupos)).map((item) => item.id), ...itens]
+    const pendentesDosGrupos = await pendentesDosCards(grupos)
+    // Lido antes de levar: o card de origem pode ser apagado (volta de uma transferência).
+    const gruposTransferidos = await destinosDosGrupos(pendentesDosGrupos, () => destino)
+    const idsItens = [...pendentesDosGrupos.map((item) => item.id), ...itens]
     const levados = await copiarItens([...new Set(idsItens)], destino)
     return {
       ...levados,
+      gruposTransferidos,
       tarefasMovidas: movidas.quantidade,
       anteriores: movidas.anteriores,
       adiamentos: movidas.adiamentos,
+      adiamentosAntes: movidas.adiamentosAntes,
     }
   })
 }
@@ -732,18 +790,23 @@ export async function adiarSelecao(
       tarefasMovidas: movidas.quantidade,
       anteriores: movidas.anteriores,
       adiamentos: movidas.adiamentos,
+      adiamentosAntes: movidas.adiamentosAntes,
     }
   })
 }
 
-/** Itens pendentes nos cards de ontem. */
-async function itensPendentesDeOntem(hoje: DataLocal) {
-  const cards = await db.groupCards
+/** Cards (não arquivados) de ontem. */
+async function cardsDeOntem(hoje: DataLocal) {
+  return db.groupCards
     .where('data')
     .equals(somarDias(hoje, -1))
     .filter((card) => !card.arquivado)
     .primaryKeys()
-  return pendentesDosCards(cards)
+}
+
+/** Itens pendentes nos cards de ontem. */
+async function itensPendentesDeOntem(hoje: DataLocal) {
+  return pendentesDosCards(await cardsDeOntem(hoje))
 }
 
 /** Quantas pendências ficaram ontem: tarefas soltas e itens de cards. */
@@ -759,8 +822,8 @@ export async function contarPendenciasDeOntem(hoje: DataLocal) {
 export async function trazerPendenciasDeOntem(hoje: DataLocal): Promise<ResultadoAcao> {
   return db.transaction('rw', TABELAS_DA_ACAO, async () => {
     const tarefas = (await listarPendenciasDeOntem(hoje)).map((tarefa) => tarefa.id)
-    const itens = (await itensPendentesDeOntem(hoje)).map((item) => item.id)
-    return moverSelecao({ tarefas, itens }, hoje)
+    // Os cards inteiros de ontem são transferidos (o de hoje chega recolhido).
+    return moverSelecao({ tarefas, grupos: await cardsDeOntem(hoje) }, hoje)
   })
 }
 
@@ -773,7 +836,7 @@ export async function desfazerAcao(resultado: ResultadoAcao) {
     await restaurarPosicoes(resultado.anteriores)
     for (const mudancas of resultado.desfazer) await gravarMudancas(mudancas)
     await restaurarSessoes({ fechadas: resultado.sessoesFechadas })
-    await apagarAdiamentos(resultado.adiamentos)
+    await apagarAdiamentos(resultado.adiamentos, resultado.adiamentosAntes)
   })
 }
 

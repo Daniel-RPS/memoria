@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
+import { irParaNotas, irPelaRoda } from './ir-pela-roda.ts'
 
 /**
  * E2E: Estado aberto/recolhido de grupos na visão Semana.
  * - Só o card de hoje abre aberto por padrão.
  * - Abrir um card de outro dia não afeta os outros dias da mesma série.
  * - Fechar o card de hoje afeta apenas hoje.
- * - Sair para Notas e voltar reseta para o padrão (hoje aberto, resto recolhido).
- * - Navegar para outra semana e voltar mantém o padrão.
+ * - A escolha do usuário é lembrada: sair para Notas e voltar, ou trocar de semana e voltar, mantém.
  * - Visão Dia continua lembrando o estado do grupo pelo localStorage normalmente.
  */
 
@@ -135,17 +135,17 @@ test.describe('Estado de grupos na visão Semana', () => {
 
     await expect(colQuarta.getByRole('button', { name: 'Expandir Simulador POOSE' })).toBeVisible()
 
-    // 4. Sair para Notas e voltar → volta a só quinta aberta
-    await page.getByRole('link', { name: 'Notas' }).click()
+    // 4. Sair para Notas e voltar → as escolhas continuam (terça aberta, quinta fechada)
+    await irParaNotas(page)
     await expect(page.getByRole('heading', { name: 'Notas', level: 1 })).toBeVisible()
 
-    await page.getByRole('link', { name: 'Semana' }).click()
-    await expect(colQuinta.getByRole('button', { name: 'Recolher Simulador POOSE' })).toBeVisible()
-    await expect(colQuinta.getByText('Item de quinta')).toBeVisible()
-    await expect(colTerca.getByRole('button', { name: 'Expandir Simulador POOSE' })).toBeVisible()
+    await irPelaRoda(page, 'Calendário', 'Semana')
+    await expect(colQuinta.getByRole('button', { name: 'Expandir Simulador POOSE' })).toBeVisible()
+    await expect(colTerca.getByRole('button', { name: 'Recolher Simulador POOSE' })).toBeVisible()
+    await expect(colTerca.getByText('Item de terça')).toBeVisible()
     await expect(colQuarta.getByRole('button', { name: 'Expandir Simulador POOSE' })).toBeVisible()
 
-    // 5. Ir para a semana seguinte (›) → tudo recolhido; voltar ("Esta semana") → só hoje aberto
+    // 5. Ir para a semana seguinte (›) → tudo recolhido; voltar ("Esta semana") → as escolhas continuam
     await page.getByRole('link', { name: 'Próxima semana' }).click()
     const colTercaSeguinte = coluna(page, 'terça-feira, 10 de novembro')
     // Na semana seguinte, o card cadastrado começa recolhido
@@ -156,9 +156,8 @@ test.describe('Estado de grupos na visão Semana', () => {
 
     // Voltar para a semana atual usando o botão "Esta semana"
     await page.getByRole('link', { name: 'Esta semana' }).click()
-    await expect(colQuinta.getByRole('button', { name: 'Recolher Simulador POOSE' })).toBeVisible()
-    await expect(colQuinta.getByText('Item de quinta')).toBeVisible()
-    await expect(colTerca.getByRole('button', { name: 'Expandir Simulador POOSE' })).toBeVisible()
+    await expect(colQuinta.getByRole('button', { name: 'Expandir Simulador POOSE' })).toBeVisible()
+    await expect(colTerca.getByRole('button', { name: 'Recolher Simulador POOSE' })).toBeVisible()
     await expect(colQuarta.getByRole('button', { name: 'Expandir Simulador POOSE' })).toBeVisible()
 
     // 6. Visão Dia continua lembrando o estado do grupo como antes

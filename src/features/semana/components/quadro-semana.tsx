@@ -318,8 +318,7 @@ export function QuadroSemana({
       return
     }
     if (grupoPorId.has(id) && destino !== diaDeOrigem) {
-      const serieId = grupoPorId.get(id)?.serie.id
-      if (serieId) gruposSemana?.handleAbrir(serieId, destino)
+      // O card de destino chega recolhido (`recolherGruposTransferidos`).
       void mover([], destino, { grupos: [id] })
       return
     }

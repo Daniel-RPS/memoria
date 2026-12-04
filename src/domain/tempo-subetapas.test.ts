@@ -147,7 +147,7 @@ describe('tempo nas subetapas', () => {
     expect(await marca()).toBe(true)
   })
 
-  it('o item levado a outro dia soma o tempo anterior na subetapa copiada', async () => {
+  it('o item levado a outro dia soma o tempo anterior na subetapa levada', async () => {
     const card = await criarGrupo({ titulo: 'G', data: HOJE })
     const item = await criarItem(card.id, 'Item')
     const [original] = await criarSubtarefas(item.id, ['um'])
@@ -156,13 +156,14 @@ describe('tempo nas subetapas', () => {
     await copiarItens([item.id], AMANHA)
     expect((await sessoes())[0].fim).toBeDefined()
 
-    const copia = (await db.subtasks.toArray()).find((s) => s.taskId !== item.id)!
-    expect(copia.origemId).toBe(original.id)
+    // A subetapa pendente vai para a cópia (mesmo registro); o tempo já contado continua dela.
+    const levada = (await db.subtasks.get(original.id))!
+    expect(levada.taskId).not.toBe(item.id)
     as('09:00', AMANHA)
-    await definirAndamentoDaSubetapa(copia.id, true)
+    await definirAndamentoDaSubetapa(levada.id, true)
     as('09:10', AMANHA)
-    await definirAndamentoDaSubetapa(copia.id, false)
-    expect(somarTempoDaSubetapa(await sessoes(), copia.origemId!) / MINUTO).toBe(30)
+    await definirAndamentoDaSubetapa(levada.id, false)
+    expect(somarTempoDaSubetapa(await sessoes(), original.id) / MINUTO).toBe(30)
   })
 
   it('excluir a subetapa com tempo vira tempo geral e o total não muda', async () => {

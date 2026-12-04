@@ -67,7 +67,7 @@ function DayCardComponent({
   const card = grupo.card
   const serie = grupo.serie
   const idConteudo = useId()
-  const { isAberto, handleAlternar } = useGrupoLembrado(serie.id)
+  const { isAberto, handleAlternar } = useGrupoLembrado(serie.id, card.data)
   const isRecolhido = !isAberto
   const isEncerrado = isGrupoEncerrado(grupo)
   const emAndamento = contarEmAndamento(grupo.itens)

@@ -8,6 +8,7 @@ import {
   type ResultadoAcao,
 } from '@/db/repositories/group-repository'
 import type { DataLocal } from '@/db/types'
+import { recolherGruposTransferidos } from '@/hooks/grupos-transferidos'
 import { useHoje } from '@/hooks/use-hoje'
 import { somarDias } from '@/lib/datas'
 import { textoAcao } from '@/lib/mover'
@@ -57,9 +58,14 @@ export function avisarComDesfazer(
   ultimaAcao = { desfazer, idAviso }
 }
 
+/** Avisa com "Desfazer"; o grupo transferido chega recolhido no destino e o desfazer o restaura. */
 function avisar(resultado: ResultadoAcao, mensagem: string) {
   if (resultado.tarefasMovidas === 0 && resultado.itensLevados === 0) return resultado
-  avisarComDesfazer(mensagem, () => desfazerAcao(resultado))
+  const desfazerRecolhimento = recolherGruposTransferidos(resultado.gruposTransferidos ?? [])
+  avisarComDesfazer(mensagem, async () => {
+    await desfazerAcao(resultado)
+    desfazerRecolhimento()
+  })
   return resultado
 }
 

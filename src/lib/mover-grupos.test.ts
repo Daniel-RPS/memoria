@@ -209,7 +209,7 @@ describe('planejarLevarItens', () => {
     expect(resumo(estado)).toEqual({ [DIA_2]: ['[ ] janta'], [DIA_3]: ['[x] lixo'] })
   })
 
-  it('card criado à mão que fica vazio não é apagado', () => {
+  it('card que fica vazio por causa da volta é removido, mesmo criado à mão', () => {
     // O card do dia 3 existia antes (criado à mão) e recebeu a cópia por mescla.
     const inicial: EstadoDosGrupos = {
       series: [SERIE],
@@ -220,7 +220,7 @@ describe('planejarLevarItens', () => {
     const copia = ida.itens.find((i) => i.origemItemId === 'janta')!
     const { estado } = levar(ida, [copia.id], DIA_2)
 
-    expect(resumo(estado)).toEqual({ [DIA_2]: ['[ ] janta'], [DIA_3]: [] })
+    expect(resumo(estado)).toEqual({ [DIA_2]: ['[ ] janta'] })
   })
 
   it('ignora feitos, transferidos e itens que já estão no destino', () => {
