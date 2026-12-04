@@ -8,11 +8,13 @@ import {
   criarEntradaNoCofre,
   excluirEntradaDoCofre,
 } from '@/db/repositories/cofre-repository'
+import { CampoBuscaCofre } from '@/features/cofre/components/campo-busca-cofre'
 import { CartaoNovaSenha } from '@/features/cofre/components/cartao-nova-senha'
 import { CartaoSenhaCofre } from '@/features/cofre/components/cartao-senha-cofre'
 import { CartaoSenhaIlegivel } from '@/features/cofre/components/cartao-senha-ilegivel'
 import { TelaBloqueioCofre } from '@/features/cofre/components/tela-bloqueio-cofre'
 import { useCofre } from '@/features/cofre/hooks/use-cofre'
+import { filtrarEntradasDoCofre } from '@/lib/busca-no-cofre'
 
 /** Página do Cofre de senhas, com armazenamento local criptografado no navegador. */
 export function CofrePage() {
@@ -26,9 +28,12 @@ export function CofrePage() {
   } = useCofre()
 
   const [isAdicionando, setIsAdicionando] = useState(false)
+  const [busca, setBusca] = useState('')
+  const entradasVisiveis = filtrarEntradasDoCofre(entradas, busca)
 
   async function handleBloquear() {
     setIsAdicionando(false)
+    setBusca('')
     try {
       await bloquearCofre()
     } catch {
@@ -67,7 +72,12 @@ export function CofrePage() {
         <TelaBloqueioCofre hasCofreConfigurado={hasCofreConfigurado} />
       ) : (
         <div className="mt-6">
-          <div className="flex justify-end">
+          <div className="flex items-center justify-between gap-3">
+            {entradas.length > 0 ? (
+              <CampoBuscaCofre busca={busca} onAlterar={setBusca} />
+            ) : (
+              <span />
+            )}
             <button
               type="button"
               aria-label="Adicionar senha"
@@ -92,8 +102,12 @@ export function CofrePage() {
               <div className="rounded-lg border border-dashed border-pauta bg-papel/60 p-6 text-center text-sm text-grafite">
                 Nenhuma senha guardada ainda. Clique no botão + para adicionar a primeira.
               </div>
+            ) : entradasVisiveis.length === 0 && entradas.length > 0 ? (
+              <p className="rounded-lg border border-dashed border-pauta bg-papel/60 p-6 text-center text-sm text-grafite">
+                Nenhuma senha com esse título.
+              </p>
             ) : (
-              entradas.map((entrada) =>
+              entradasVisiveis.map((entrada) =>
                 entrada.isIlegivel ? (
                   <CartaoSenhaIlegivel key={entrada.id} id={entrada.id} onExcluir={handleExcluir} />
                 ) : (

@@ -90,3 +90,4 @@ Fases 1 a 8 concluídas: app completo para o uso planejado. Mudanças agora são
 - Ajuste 03/12/2026: clique direito e Shift+F10 abrem as ações dos registros compatíveis, com os mesmos menus de três pontinhos e suporte nos editores e sessões de tempo. [Cobertura e integração](agentes/menu-de-contexto.md).
 - Ajuste 03/12/2026: clique direito no Mês abre as ações de tarefas pendentes. No Ano, **Criar tarefa** abre o formulário do Dia com a data da célula já preenchida.
 - Ajuste 03/12/2026: **Semana** e **Mês** ganharam busca por título de tarefas, grupos e itens e filtro por múltiplos grupos no período aberto.
+- Ajuste 04/12/2026: o **Cofre** ganhou pesquisa pelo título das senhas, no mesmo estilo da busca da Semana e do Mês; email e senha nunca entram na busca. Regra em `src/lib/busca-no-cofre.ts`. Sem mudança no banco.

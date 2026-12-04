@@ -130,6 +130,42 @@ describe('tela Cofre', () => {
     expect(await screen.findByText(/Nenhuma senha guardada ainda/)).toBeInTheDocument()
   })
 
+  it('pesquisa as senhas só pelo título, nunca pelo email', async () => {
+    const usuario = userEvent.setup()
+    const chave = await inicializarCofre('mestra-segura')
+    await criarEntradaNoCofre(chave, {
+      origem: 'Github Poose',
+      email: 'hostinger@example.com',
+      senha: 'senha-um',
+    })
+    await criarEntradaNoCofre(chave, {
+      origem: 'Hostinger',
+      email: 'outra@example.com',
+      senha: 'senha-dois',
+    })
+    renderizarApp('/cofre')
+
+    const campo = await screen.findByRole('searchbox', { name: 'Pesquisar pelo título' })
+    expect(await screen.findByRole('button', { name: 'Hostinger' })).toBeInTheDocument()
+
+    await usuario.type(campo, 'GITHUB')
+    expect(screen.getByRole('button', { name: 'Github Poose' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Hostinger' })).not.toBeInTheDocument()
+
+    // Email "hostinger@example.com" não faz o Github aparecer
+    await usuario.clear(campo)
+    await usuario.type(campo, 'example')
+    expect(screen.getByText('Nenhuma senha com esse título.')).toBeInTheDocument()
+    await usuario.clear(campo)
+    await usuario.type(campo, 'hostinger')
+    expect(screen.getByRole('button', { name: 'Hostinger' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Github Poose' })).not.toBeInTheDocument()
+
+    await usuario.clear(campo)
+    expect(screen.getByRole('button', { name: 'Github Poose' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Hostinger' })).toBeInTheDocument()
+  })
+
   it('edita a senha guardada com confirmação e preserva o título e o email', async () => {
     const usuario = userEvent.setup()
     const escreverClipboard = vi
