@@ -100,10 +100,11 @@ export function ProcedimentosPage() {
             </span>
           </Link>
         )}
-        {isSemResultado && (
+        {isPronta && isSemResultado && (
           <p className="px-1 py-4 text-grafite">Nenhum procedimento encontrado.</p>
         )}
-        <ListaProcedimentos blocos={blocos} isFiltrando={isFiltrando} />
+        {/* Só com as categorias carregadas: antes disso tudo cairia em "Sem categoria". */}
+        {isPronta && <ListaProcedimentos blocos={blocos} isFiltrando={isFiltrando} />}
       </div>
     </>
   )

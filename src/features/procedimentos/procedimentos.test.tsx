@@ -145,8 +145,12 @@ describe('Procedimentos', () => {
     renderizarApp(`/procedimentos/${procedimento.id}`)
 
     await usuario.click(await screen.findByRole('button', { name: 'Categoria' }))
-    expect((await screen.findAllByRole('menuitemradio')).map((opcao) => opcao.textContent)).toEqual(
-      ['Sem categoria', 'Casa'],
+    // As categorias chegam do banco depois que o menu abre: espera a lista completa.
+    await waitFor(() =>
+      expect(screen.getAllByRole('menuitemradio').map((opcao) => opcao.textContent)).toEqual([
+        'Sem categoria',
+        'Casa',
+      ]),
     )
     expect(screen.queryByText(/subcategoria/i)).not.toBeInTheDocument()
     ;(await screen.findByRole('menuitem', { name: 'Nova categoria' })).focus()
